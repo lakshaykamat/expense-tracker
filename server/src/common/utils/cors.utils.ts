@@ -10,7 +10,7 @@
  * - Dynamic origin checking via callback function
  */
 export function getCorsOrigins(): string[] | string | ((origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => void) {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
   
   // If comma-separated, split and trim each URL
   const origins: string[] = frontendUrl.includes(',')

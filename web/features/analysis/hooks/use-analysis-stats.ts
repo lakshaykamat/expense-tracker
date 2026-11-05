@@ -34,5 +34,6 @@ export function useAnalysisStats(month: string) {
     topCategories: analysisStats?.topCategories ?? [],
     topExpenses: analysisStats?.topExpenses ?? [],
     weeklyExpenses: analysisStats?.weeklyExpenses ?? [],
+    dailySpending: analysisStats?.dailySpending ?? [],
   };
 }

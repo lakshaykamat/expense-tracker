@@ -82,6 +82,12 @@ export function getAnalysisExpenseStatsPipeline(
           { $sort: { _id: 1 } },
           { $project: { _id: 0, week: '$_id', amount: 1 } },
         ],
+        daily: [
+          { $addFields: { dayOfMonth: { $dayOfMonth: '$date' } } },
+          { $group: { _id: '$dayOfMonth', spending: { $sum: '$amount' } } },
+          { $project: { _id: 0, day: '$_id', spending: 1 } },
+          { $sort: { day: 1 } },
+        ],
       },
     },
   ] as PipelineStage[];

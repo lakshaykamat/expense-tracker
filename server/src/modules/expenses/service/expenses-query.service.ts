@@ -181,6 +181,7 @@ export class ExpensesQueryService {
       startDate: string;
       endDate: string;
     }>;
+    dailySpending: Array<{ day: number; spending: number }>;
   }> {
     if (!isValidMonthFormat(month) || !isValidObjectId(userId)) {
       return {
@@ -188,6 +189,7 @@ export class ExpensesQueryService {
         categoryBreakdown: [],
         topExpenses: [],
         weeklyExpenses: [],
+        dailySpending: [],
       };
     }
     try {
@@ -204,6 +206,7 @@ export class ExpensesQueryService {
         categoryBreakdown: [],
         topExpenses: [],
         weeklyExpenses: [],
+        dailySpending: [],
       };
     }
   }

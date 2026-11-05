@@ -33,4 +33,5 @@ export interface AnalysisStats {
   topCategories: CategoryBreakdown[];
   topExpenses: TopExpenseItem[];
   weeklyExpenses: WeeklyExpense[];
+  dailySpending: DailySpending[];
 }

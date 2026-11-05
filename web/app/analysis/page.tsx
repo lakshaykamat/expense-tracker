@@ -2,7 +2,14 @@
 
 import { PageHeader } from "@/shared/components/page-header";
 import { PageLayout } from "@/shared/components/page-layout";
-import { useAnalysisStats, TopCategoriesCard, TopExpensesCard, WeeklyExpensesCard, AnalysisSkeleton } from "@/features/analysis";
+import {
+  useAnalysisStats,
+  TopCategoriesCard,
+  TopExpensesCard,
+  WeeklyExpensesCard,
+  SpendingPaceChart,
+  AnalysisSkeleton,
+} from "@/features/analysis";
 import { BudgetOverviewCard } from "@/features/budgets";
 import { useMonthSelection } from "@/shared/hooks/use-month-selection";
 import { ErrorDisplay } from "@/shared/components/error-display";
@@ -21,6 +28,7 @@ export default function AnalysisPage() {
     topCategories,
     topExpenses,
     weeklyExpenses,
+    dailySpending,
     refetch,
   } = useAnalysisStats(selectedMonth);
 
@@ -112,7 +120,16 @@ export default function AnalysisPage() {
           dailyAverageSpend={dailyAverageSpend}
         />
 
-        <WeeklyExpensesCard weeklyExpenses={weeklyExpenses} selectedMonth={selectedMonth} />
+        <SpendingPaceChart
+          dailySpending={dailySpending}
+          totalBudget={analysisStats.totalBudget}
+          selectedMonth={selectedMonth}
+        />
+
+        <WeeklyExpensesCard
+          weeklyExpenses={weeklyExpenses}
+          selectedMonth={selectedMonth}
+        />
 
         <TopCategoriesCard topCategories={topCategories} />
 

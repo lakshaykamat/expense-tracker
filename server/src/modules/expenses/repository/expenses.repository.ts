@@ -8,6 +8,8 @@ import {
   toObjectIds,
   buildIdAndUserIdQuery,
 } from '../../../common/utils/query.utils';
+import { getCurrentMonth } from '../../../common/utils/date.utils';
+import { buildDailySpendingArray } from '../utils/expenses.utils';
 import {
   getTotalExpensesForMonthPipeline,
   getTotalExpensesForMonthsPipeline,
@@ -237,6 +239,7 @@ export class ExpensesRepository {
     categoryBreakdown: Array<{ category: string; amount: number }>;
     topExpenses: Array<{ title: string; amount: number }>;
     weeklyExpenses: Array<{ week: number; amount: number; startDate: string; endDate: string }>;
+    dailySpending: Array<{ day: number; spending: number }>;
   }> {
     const userIdQuery = buildUserIdQuery(userId);
     const agg = this.expenseModel.aggregate(
@@ -246,6 +249,12 @@ export class ExpensesRepository {
     const result = await agg.exec();
     const doc = result[0];
     const weeksInMonth = this.getWeeksInMonthWithDates(startDate, endDate);
+    const daysInMonth = new Date(
+      Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), 0),
+    ).getUTCDate();
+    const month = startDate.toISOString().slice(0, 7);
+    const daysToInclude =
+      month === getCurrentMonth() ? new Date().getUTCDate() : daysInMonth;
     if (!doc) {
       return {
         totalExpenses: 0,
@@ -257,6 +266,7 @@ export class ExpensesRepository {
           startDate: w.startDate,
           endDate: w.endDate,
         })),
+        dailySpending: buildDailySpendingArray([], daysToInclude),
       };
     }
     const totalArr = doc?.total ?? [];
@@ -284,11 +294,19 @@ export class ExpensesRepository {
         endDate: w.endDate,
       }))
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const dailySpending = buildDailySpendingArray(
+      (doc?.daily ?? []).map((item: { day: number; spending: unknown }) => ({
+        day: Number(item.day),
+        spending: Number(item.spending) || 0,
+      })),
+      daysToInclude,
+    );
     return {
       totalExpenses,
       categoryBreakdown,
       topExpenses,
       weeklyExpenses,
+      dailySpending,
     };
   }
 

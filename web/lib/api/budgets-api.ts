@@ -61,6 +61,7 @@ export const budgetsApi = {
         topCategories: [],
         topExpenses: [],
         weeklyExpenses: [],
+        dailySpending: [],
       }
     }
     return response.data.data

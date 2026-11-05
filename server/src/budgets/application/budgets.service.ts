@@ -334,6 +334,7 @@ export class BudgetsService {
         startDate: string;
         endDate: string;
       }>,
+      dailySpending: [] as Array<{ day: number; spending: number }>,
     };
 
     let budgetDoc: Awaited<
@@ -380,6 +381,7 @@ export class BudgetsService {
     const categoryBreakdown = expenseStats.categoryBreakdown;
     const topExpenses = expenseStats.topExpenses;
     const weeklyExpenses = expenseStats.weeklyExpenses;
+    const dailySpending = expenseStats.dailySpending;
 
     const daysForAverage = calculateDaysForAverage(month);
     const dailyAverageSpend = calculateDailyAverage(
@@ -399,6 +401,7 @@ export class BudgetsService {
         topCategories,
         topExpenses,
         weeklyExpenses,
+        dailySpending,
       };
     }
 
@@ -427,6 +430,7 @@ export class BudgetsService {
       topCategories,
       topExpenses,
       weeklyExpenses,
+      dailySpending,
     };
   }
 

@@ -324,6 +324,11 @@ const { data: analysis } = await res.json();`,
     "budgetUsedPercentage": 59.38,
     "budgetExists": true,
     "dailyAverageSpend": 47.5,
+    "dailySpending": [
+      { "day": 1, "spending": 25 },
+      { "day": 2, "spending": 0 },
+      { "day": 3, "spending": 50 }
+    ],
     "topCategories": [
       { "category": "Food", "amount": 500 },
       { "category": "Transport", "amount": 250 }

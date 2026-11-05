@@ -40,6 +40,15 @@ export function AnalysisSkeleton() {
       <Card>
         <CardContent className="p-6">
           <div className="space-y-4">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-64 w-full" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="p-6">
+          <div className="space-y-4">
             <Skeleton className="h-5 w-32" />
             <div className="space-y-3">
               {[1, 2, 3, 4, 5].map((i) => (

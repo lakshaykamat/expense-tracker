@@ -947,7 +947,7 @@ Authorization: Bearer <access_token>
 - `month` (string, required): Month in "YYYY-MM" format (e.g., "2025-01")
 
 **Purpose:**
-Returns budget analysis statistics for a specific month, including calculated totals, percentages, and remaining budget.
+Returns budget analysis statistics for a specific month, including daily spending totals for the cumulative spending chart. Daily totals include zero-spend days; the current month ends at today, while past months include every day.
 
 **Response (200):**
 ```json
@@ -971,7 +971,12 @@ Returns budget analysis statistics for a specific month, including calculated to
     "totalExpenses": 750.50,
     "totalBudget": 1500,
     "remainingBudget": 749.50,
-    "budgetUsedPercentage": 50.03
+    "budgetUsedPercentage": 50.03,
+    "dailySpending": [
+      { "day": 1, "spending": 100.00 },
+      { "day": 2, "spending": 0 },
+      { "day": 3, "spending": 50.50 }
+    ]
   },
   "timestamp": "2025-12-30T13:26:00.000Z",
   "path": "/budgets/analysis/stats"

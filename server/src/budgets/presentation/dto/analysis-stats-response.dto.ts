@@ -6,5 +6,6 @@ export class AnalysisStatsResponseDto {
   totalBudget: number;
   remainingBudget: number;
   budgetUsedPercentage: number;
+  dailySpending: Array<{ day: number; spending: number }>;
 }
 

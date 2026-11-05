@@ -33,6 +33,7 @@ export const swrFetcher = {
           topCategories: [],
           topExpenses: [],
           weeklyExpenses: [],
+          dailySpending: [],
         }
       )
     },
