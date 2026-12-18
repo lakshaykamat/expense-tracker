@@ -258,7 +258,7 @@ export default function SettingsScreen() {
           <View style={styles.smsSetting}>
             <View style={styles.smsCopy}>
               <Text style={[styles.label, { color: colors.text }]}>Spending summary</Text>
-              <Text style={[styles.detail, { color: colors.secondaryText }]}>{Platform.OS === 'android' ? "Get a daily notification with today's recorded spending total." : 'Daily spending notifications are available on Android only.'}</Text>
+              <Text style={[styles.detail, { color: colors.secondaryText }]}>{Platform.OS !== 'android' ? 'Daily spending notifications are available on Android only.' : !isDailySummarySupported() ? 'Update the Android app to enable daily spending notifications.' : "Get a daily notification with today's recorded spending total."}</Text>
             </View>
             <Switch
               accessibilityLabel="10 pm daily spending summary"
