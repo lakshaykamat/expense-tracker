@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Expense Tracker",
+    "slug": "expense-tracker-mobile",
+    "scheme": "expensetracker",
+    "version": "0.1.0",
+    "icon": "./assets/app-logo.png",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-sharing",
+      "./plugins/withSmsReceiver"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.expensetracker.mobile",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.expensetracker.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-logo.png",
+        "backgroundColor": "#F8F7F2"
+      },
+      "permissions": ["android.permission.RECEIVE_SMS", "android.permission.POST_NOTIFICATIONS"]
+    }
+  }
+}

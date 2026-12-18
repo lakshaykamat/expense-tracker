@@ -1,0 +1,10 @@
+.expo/
+expo-env.d.ts
+node_modules/
+.env
+.env.*
+!.env.example
+android/
+ios/
+web-build/
+
