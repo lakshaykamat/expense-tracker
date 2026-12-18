@@ -17,11 +17,17 @@ export class Expense {
   @Prop({ required: false })
   category?: string;
 
+  @Prop({ required: false, enum: ['web', 'mobile_manual', 'mobile_sms'] })
+  source?: 'web' | 'mobile_manual' | 'mobile_sms';
+
   @Prop({ required: true })
   date: Date;
 
   @Prop({ required: true })
   userId: Types.ObjectId;
+
+  @Prop({ required: false })
+  clientMutationId?: string;
 
   _id: Types.ObjectId;
 }
@@ -30,3 +36,7 @@ export const ExpenseSchema = SchemaFactory.createForClass(Expense);
 
 ExpenseSchema.index({ userId: 1, date: -1 });
 ExpenseSchema.index({ userId: 1, date: -1, category: 1 });
+ExpenseSchema.index(
+  { userId: 1, clientMutationId: 1 },
+  { unique: true, partialFilterExpression: { clientMutationId: { $type: 'string' } } },
+);

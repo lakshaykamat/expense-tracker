@@ -7,6 +7,7 @@ import {
   MinLength,
   MaxLength,
   IsDateString,
+  Matches,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { EXPENSE_CATEGORIES } from '../constants/categories.js';
@@ -41,4 +42,14 @@ export class CreateExpenseDto {
   @IsDateString()
   @IsOptional()
   date?: string;
+
+  @IsOptional()
+  @IsIn(['web', 'mobile_manual', 'mobile_sms'])
+  source?: 'web' | 'mobile_manual' | 'mobile_sms';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @Matches(/^[A-Za-z0-9._:-]{8,100}$/)
+  clientMutationId?: string;
 }

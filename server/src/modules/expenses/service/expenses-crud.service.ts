@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { ExpensesRepository } from '../repository/expenses.repository';
 import {
@@ -21,7 +22,7 @@ export class ExpensesCrudService {
   constructor(private readonly repository: ExpensesRepository) {}
 
   async create(
-    dto: { title: string; amount: number; description?: string; category?: string; date?: string },
+    dto: { title: string; amount: number; description?: string; category?: string; date?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; clientMutationId?: string },
     userId: string,
   ) {
     if (!isValidObjectId(userId)) throw new BadRequestException('Invalid user ID format');
@@ -29,11 +30,47 @@ export class ExpensesCrudService {
       ? new Date(dto.date + 'T00:00:00.000Z')
       : new Date();
     if (isNaN(date.getTime())) throw new BadRequestException('Invalid date format');
-    return this.repository.create({
+    const createData = {
       ...dto,
       userId,
       date,
-    });
+    };
+
+    if (dto.clientMutationId) {
+      const existing = await this.repository.findByClientMutationId(userId, dto.clientMutationId);
+      if (existing) return this.returnIdempotentResult(existing, dto);
+    }
+
+    try {
+      return await this.repository.create(createData);
+    } catch (error) {
+      // A concurrent retry can pass the lookup before the first insert commits.
+      if (dto.clientMutationId && this.isDuplicateKeyError(error)) {
+        const existing = await this.repository.findByClientMutationId(userId, dto.clientMutationId);
+        if (existing) return this.returnIdempotentResult(existing, dto);
+      }
+      throw error;
+    }
+  }
+
+  private returnIdempotentResult(
+    existing: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; date: Date | string },
+    dto: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; date?: string },
+  ) {
+    const matches = existing.title === dto.title.trim()
+      && Number(existing.amount) === dto.amount
+      && (existing.description ?? '') === (dto.description?.trim() ?? '')
+      && (existing.category ?? '') === (dto.category ?? '')
+      && existing.source === dto.source
+      && (!dto.date || new Date(existing.date).toISOString().slice(0, 10) === dto.date.slice(0, 10));
+    if (!matches) {
+      throw new ConflictException('clientMutationId was already used for a different expense.');
+    }
+    return existing;
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
   }
 
   async bulkCreate(

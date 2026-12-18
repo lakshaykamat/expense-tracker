@@ -36,13 +36,20 @@ export class ExpensesRepository {
     amount: number;
     description?: string;
     category?: string;
+    source?: 'web' | 'mobile_manual' | 'mobile_sms';
     date: Date;
+    clientMutationId?: string;
   }) {
     const doc = new this.expenseModel({
       ...data,
       userId: toObjectId(data.userId),
     });
     return doc.save();
+  }
+
+  async findByClientMutationId(userId: string, clientMutationId: string) {
+    const userIdQuery = buildUserIdQuery(userId);
+    return this.expenseModel.findOne({ ...userIdQuery, clientMutationId }).lean().exec();
   }
 
   async bulkCreate(expenses: unknown[]) {
