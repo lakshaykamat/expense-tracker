@@ -28,7 +28,9 @@ export const expensesApi = {
   },
 
   bulkCreate: async (expenses: CreateExpenseData[]): Promise<BulkImportResult> => {
-    const response = await api.post('/expenses/bulk', { expenses })
+    const response = await api.post('/expenses/bulk', {
+      expenses: expenses.map((expense) => ({ ...expense, source: 'web' })),
+    })
     return response.data?.data ?? response.data
   },
 

@@ -99,6 +99,7 @@ export function useExpenses(month?: string): UseExpensesReturn {
       amount: data.amount,
       description: data.description,
       category: data.category,
+      source: "web",
       date: data.date || new Date().toISOString(),
       userId: "", // Will be replaced by server response
       createdAt: new Date().toISOString(),
@@ -138,7 +139,7 @@ export function useExpenses(month?: string): UseExpensesReturn {
       mutate(swrKeys.budgets.byMonth(expenseMonth));
 
       // Call mutation in background
-      const newExpense = await createExpense(data);
+      const newExpense = await createExpense({ ...data, source: "web" });
 
       // Replace temp expense with server response; keep server order (no revalidate to avoid reordering)
       await mutate(
