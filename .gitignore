@@ -41,3 +41,7 @@ yarn-error.log*
 # Skills
 .agents/
 skills-lock.json
+
+# Static landing production output
+landing/dist/
+landing/preview-*.png
