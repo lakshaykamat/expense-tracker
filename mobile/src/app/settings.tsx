@@ -11,7 +11,7 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import { useAuth } from '@/features/auth/AuthContext';
 import { clearSmsDetectionData, isSmsCapturePaused, setSmsCapturePaused, syncNativeSmsCandidates, syncNativeSmsSettings } from '@/features/detection/store';
-import { importExpenses } from '@/features/expenses/api';
+import { useExpenseActions } from '@/features/expenses/hooks';
 import { parseExpensesCsv } from '@/features/expenses/csv';
 import { isDailySummaryEnabled, isDailySummarySupported, isNativeSmsCaptureAvailable, setDailySummaryEnabled } from '@/features/detection/nativeCapture';
 import { getErrorMessage } from '@/lib/api/errors';
@@ -23,6 +23,8 @@ import { radii } from '@/theme/radii';
 export default function SettingsScreen() {
   const colors = useAppColors();
   const { state } = useAuth();
+  const accountId = state.status === 'signed-in' ? state.user.id : null;
+  const expenseActions = useExpenseActions(accountId ?? '');
   const [paused, setPaused] = useState(true);
   const [dailySummaryEnabled, setDailySummaryEnabledState] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -188,7 +190,7 @@ export default function SettingsScreen() {
       fileUri = `${FileSystem.cacheDirectory}expense-tracker-export.csv`;
       await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
       if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-      await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: 'Export expense tracker data' });
+      await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: 'Export Spendra data' });
     } catch (reason) {
       setDataError(getErrorMessage(reason));
     } finally {
@@ -212,7 +214,7 @@ export default function SettingsScreen() {
           text: 'Import',
           onPress: () => {
             setDataBusy(true);
-            void importExpenses(expenses)
+            void expenseActions.importMany(expenses)
               .then(() => setDataMessage(`${expenses.length} expenses imported.`))
               .catch((reason) => setDataError(getErrorMessage(reason)))
               .finally(() => setDataBusy(false));

@@ -1,6 +1,6 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, DeviceEventEmitter, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, Trash2, X } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
@@ -9,11 +9,10 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { MonthNavigator } from '@/components/MonthNavigator';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import { useAuth } from '@/features/auth/AuthContext';
-import { getBudget, getOutboxCount, saveBudget, syncOutbox } from '@/features/expenses/api';
-import type { Budget, EssentialItem } from '@/features/budgets/types';
+import { getOutboxCount, syncOutbox } from '@/features/expenses/api';
+import { useBudget, useBudgetActions } from '@/features/expenses/hooks';
+import type { EssentialItem } from '@/features/budgets/types';
 import { getErrorMessage } from '@/lib/api/errors';
-import { apiClient } from '@/lib/api/client';
-import { readCache, writeCache } from '@/lib/storage/cache';
 import { useAppColors } from '@/theme/useAppColors';
 import { radii } from '@/theme/radii';
 import { currentUtcMonth, formatCurrency } from '@/lib/format';
@@ -22,42 +21,25 @@ export default function BudgetsScreen() {
   const colors = useAppColors();
   const { state } = useAuth();
   const [month, setMonth] = useState(currentUtcMonth);
-  const [budget, setBudget] = useState<Budget | null>(null);
+  const accountId = state.status === 'signed-in' ? state.user.id : null;
+  const budgetQuery = useBudget(accountId, month);
+  const budgetActions = useBudgetActions(accountId ?? '');
+  const budget = budgetQuery.data?.value ?? null;
+  const loading = budgetQuery.isLoading;
+  const offline = budgetQuery.isOffline;
+  const pendingCount = budgetQuery.pendingCount;
+  const { mutate: refreshBudget } = budgetQuery;
   const [items, setItems] = useState<EssentialItem[]>([]);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [addingItem, setAddingItem] = useState(false);
   const keyboardLift = useRef(new Animated.Value(0)).current;
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [offline, setOffline] = useState(false);
-  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState('');
-  const requestId = useRef(0);
+  const queryError = budgetQuery.error ? getErrorMessage(budgetQuery.error) : '';
 
-  const load = useCallback(async () => {
-    const currentRequest = ++requestId.current;
-    setLoading(true); setError('');
-    try {
-      const cached = await readCache<{ budget: Budget | null }>(`budget:${month}`).catch(() => null);
-      if (currentRequest !== requestId.current) return;
-      if (cached !== null) {
-        setBudget(cached.budget);
-        setItems(cached.budget?.essentialItems ?? []);
-        setLoading(false);
-      }
-      const result = await getBudget(month);
-      if (currentRequest !== requestId.current) return;
-      setBudget(result.value); setItems(result.value?.essentialItems ?? []); setOffline(result.isOffline); setPendingCount(result.pendingCount);
-    } catch (reason) { if (currentRequest === requestId.current) setError(getErrorMessage(reason)); }
-    finally { if (currentRequest === requestId.current) setLoading(false); }
-  }, [month]);
-
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    const subscription = DeviceEventEmitter.addListener('outbox-synced', () => void load());
-    return () => subscription.remove();
-  }, [load]);
+  useEffect(() => { setItems(budget?.essentialItems ?? []); }, [budget, month]);
+  useFocusEffect(useCallback(() => { void refreshBudget(); }, [refreshBudget]));
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -87,10 +69,9 @@ export default function BudgetsScreen() {
   async function save() {
     setSaving(true); setError('');
     try {
-      const result = await saveBudget(month, items, budget?._id);
-      setBudget(result); setItems(result.essentialItems);
+      const result = await budgetActions.save(month, items, budget?._id);
+      setItems(result.essentialItems);
       const remaining = await getOutboxCount();
-      setPendingCount(remaining); setOffline(remaining > 0);
       Alert.alert(remaining > 0 ? 'Saved for sync' : 'Budget saved', remaining > 0 ? `Your ${month} budget will sync when you’re online.` : `Your ${month} budget is up to date.`);
     } catch (reason) { setError(getErrorMessage(reason)); }
     finally { setSaving(false); }
@@ -106,8 +87,8 @@ export default function BudgetsScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Budgets</Text>
         <MonthNavigator month={month} onChange={setMonth} />
         {offline ? <Text style={[styles.muted, { color: colors.secondaryText }]}>Offline · showing saved budget</Text> : null}
-        {pendingCount > 0 ? <Pressable accessibilityRole="button" onPress={() => { void syncOutbox().then(setPendingCount).then(() => load()); }} style={[styles.pending, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.muted, { color: colors.text }]}>{pendingCount} change{pendingCount === 1 ? '' : 's'} waiting to sync · Tap to retry</Text></Pressable> : null}
-        {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
+        {pendingCount > 0 ? <Pressable accessibilityRole="button" onPress={() => { void syncOutbox().then(() => refreshBudget()); }} style={[styles.pending, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.muted, { color: colors.text }]}>{pendingCount} change{pendingCount === 1 ? '' : 's'} waiting to sync · Tap to retry</Text></Pressable> : null}
+        {error || queryError ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error || queryError}</Text> : null}
         {loading ? (
           <View accessibilityRole="progressbar" accessibilityLabel="Loading budget">
             <SkeletonBlock style={{ width: '100%', height: 260, borderRadius: radii.card }} />
@@ -130,7 +111,7 @@ export default function BudgetsScreen() {
               ))}
             </View>
             <AppButton label={budget ? 'Save budget' : 'Create budget'} loading={saving} onPress={() => void save()} />
-            {budget ? <Pressable accessibilityRole="button" onPress={() => Alert.alert('Delete budget?', `Delete the budget for ${month}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void apiClient.delete(`/budgets/${budget._id}`).then(async () => { setBudget(null); setItems([]); await writeCache(`budget:${month}`, { budget: null }); }).catch((reason) => setError(getErrorMessage(reason))); } }])} style={styles.delete}><Text style={[styles.deleteText, { color: colors.error }]}>Delete this month’s budget</Text></Pressable> : null}
+            {budget ? <Pressable accessibilityRole="button" onPress={() => Alert.alert('Delete budget?', `Delete the budget for ${month}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void budgetActions.remove(month, budget._id).then(() => setItems([])).catch((reason) => setError(getErrorMessage(reason))); } }])} style={styles.delete}><Text style={[styles.deleteText, { color: colors.error }]}>Delete this month’s budget</Text></Pressable> : null}
           </>
         )}
       </ScrollView>
@@ -154,7 +135,7 @@ export default function BudgetsScreen() {
                   <X size={20} color={colors.secondaryText} strokeWidth={2} />
                 </Pressable>
               </View>
-              {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
+        {error || queryError ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error || queryError}</Text> : null}
               <View style={styles.modalFields}>
                 <FormField label="Name" value={name} onChangeText={setName} placeholder="e.g. Rent" maxLength={100} />
                 <FormField label="Monthly amount (₹)" value={amount} onChangeText={setAmount} placeholder="Optional" keyboardType="decimal-pad" />

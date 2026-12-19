@@ -1,11 +1,11 @@
 import { usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChartPie, Receipt, UserRound, Wallet } from 'lucide-react-native';
+import { ChartPie, IndianRupee, UserRound, Wallet } from 'lucide-react-native';
 import { useAppColors } from '@/theme/useAppColors';
 
 const tabs = [
-  { route: 'index', label: 'Expenses', icon: Receipt },
+  { route: 'index', label: 'Expenses', icon: IndianRupee },
   { route: 'budgets', label: 'Budgets', icon: Wallet },
   { route: 'analysis', label: 'Insights', icon: ChartPie },
   { route: 'profile', label: 'Profile', icon: UserRound },

@@ -81,7 +81,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <View style={[styles.brandMark, { backgroundColor: colors.primary }]}>
               <Text style={[styles.brandInitial, { color: colors.onPrimary }]}>₹</Text>
             </View>
-            <Text style={[styles.eyebrow, { color: colors.accent }]}>EXPENSE TRACKER</Text>
+            <Text style={[styles.eyebrow, { color: colors.accent }]}>Spendra</Text>
             <Text style={[styles.title, { color: colors.text }]}>
               {isSignUp ? 'Start with a clear view.' : 'Welcome back.'}
             </Text>
@@ -144,7 +144,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
 
             <View style={styles.switchPrompt}>
               <Text style={[styles.switchText, { color: colors.secondaryText }]}>
-                {isSignUp ? 'Already have an account?' : 'New to Expense Tracker?'}
+                {isSignUp ? 'Already have an account?' : 'New to Spendra?'}
               </Text>
               <Link href={isSignUp ? '/sign-in' : '/sign-up'} asChild>
                 <Pressable accessibilityRole="link" hitSlop={8}>

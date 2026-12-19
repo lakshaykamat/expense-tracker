@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Expense Tracker",
+    "name": "Spendra",
     "slug": "expense-tracker-mobile",
     "scheme": "expensetracker",
     "version": "0.1.0",
@@ -34,7 +34,20 @@
         "foregroundImage": "./assets/app-logo.png",
         "backgroundColor": "#F8F7F2"
       },
-      "permissions": ["android.permission.RECEIVE_SMS", "android.permission.POST_NOTIFICATIONS"]
+      "permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d6047fab-36ee-4e1c-a084-87062cbe8eaa"
+      }
     }
   }
 }

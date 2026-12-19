@@ -1,4 +1,4 @@
-# Expense Tracker Mobile
+# Spendra Mobile
 
 Expo app for iOS and Android. The mobile client talks directly to the existing NestJS API.
 
@@ -25,9 +25,11 @@ Start Expo with `pnpm start`; it opens the custom development client. The API mu
 - Expense list with UTC month selection, create/edit/delete, and server-defined category values mirrored in the client.
 - Monthly budgets with essential-item amounts and spending progress.
 - Analysis for daily spending, weekly totals, top categories, largest expenses, and budget progress.
-- CSV export through the authenticated server endpoint and expense import from an Expense Tracker CSV export (up to 100 expenses per import).
+- CSV export through the authenticated server endpoint and expense import from a Spendra CSV export (up to 100 expenses per import).
 - SQLite-backed offline views and an outbox for expense and budget changes. Pending changes sync when connectivity returns or the user retries. The app keeps local data with its account and blocks sign out while changes are pending.
 - Android transaction detection: an explicit opt-in background receiver filters configured senders, parses supported debit alerts on-device, stores only derived review fields, and immediately notifies the user. Users can pause detection, ignore senders, review/edit/dismiss candidates, and clear local detection data. Google Play permission declaration approval is still required before Play release. iOS remains manual/import only.
+
+Remote expense, budget, and analysis data uses SWR hooks in `src/features/expenses/hooks.ts`. SWR revalidates on app resume and network recovery; SQLite remains the persistent offline cache, and the existing outbox handles writes made offline.
 
 Before enabling offline expense-create retries in production, deploy the server schema change that adds the unique `(userId, clientMutationId)` index. The optional `clientMutationId` field makes an uncertain create retry safe; see [the API contract](../server/API.md#-expenses).
 

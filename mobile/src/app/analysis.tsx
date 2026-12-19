@@ -1,45 +1,33 @@
-import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Redirect, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnimatedProgressBar } from '@/components/AnimatedProgressBar';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { MonthNavigator } from '@/components/MonthNavigator';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import { useAuth } from '@/features/auth/AuthContext';
-import { getAnalysis } from '@/features/expenses/api';
-import type { BudgetAnalysis } from '@/features/budgets/types';
+import { useAnalysis } from '@/features/expenses/hooks';
 import { getErrorMessage } from '@/lib/api/errors';
 import { currentUtcMonth, formatCurrency } from '@/lib/format';
 import { useAppColors } from '@/theme/useAppColors';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { AppColors } from '@/theme/colors';
 import { radii } from '@/theme/radii';
+
+const AnimatedSvgPath = Animated.createAnimatedComponent(Path);
 
 export default function AnalysisScreen() {
   const colors = useAppColors();
   const { state } = useAuth();
   const [month, setMonth] = useState(currentUtcMonth);
-  const [data, setData] = useState<BudgetAnalysis | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    getAnalysis(month).then((result) => {
-      if (active) {
-        setData(result.value);
-        setOffline(result.isOffline);
-      }
-    }).catch((reason: unknown) => {
-      if (active) setError(getErrorMessage(reason));
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [month]);
+  const accountId = state.status === 'signed-in' ? state.user.id : null;
+  const analysisQuery = useAnalysis(accountId, month);
+  const { data: analysisResult, error: queryError, isLoading: loading, isOffline: offline, mutate: refreshAnalysis } = analysisQuery;
+  const data = analysisResult?.value;
+  const error = queryError ? getErrorMessage(queryError) : '';
+  useFocusEffect(useCallback(() => { void refreshAnalysis(); }, [refreshAnalysis]));
 
   if (state.status === 'loading') return <LoadingScreen />;
   if (state.status === 'signed-out') return <Redirect href="/sign-in" />;
@@ -55,12 +43,11 @@ export default function AnalysisScreen() {
         <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.text }]}>Insights</Text>
         <MonthNavigator month={month} onChange={setMonth} />
         {offline ? <Text style={[styles.offline, { color: colors.secondaryText }]}>Offline · showing saved analysis</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
         {loading ? (
           <View accessibilityRole="progressbar" accessibilityLabel="Loading analysis">
             <SkeletonBlock style={{ width: '100%', height: 360, borderRadius: radii.card }} />
           </View>
-        ) : error ? (
-          <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text>
         ) : data ? (
           <>
             <View style={[styles.overview, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -74,7 +61,13 @@ export default function AnalysisScreen() {
                   <Text style={[styles.percentCaption, { color: colors.secondaryText }]}>{data.budgetExists ? 'budget used' : 'no budget'}</Text>
                 </View>
               </View>
-              {data.budgetExists ? <View style={[styles.progressTrack, { backgroundColor: colors.border }]}><View style={[styles.progressFill, { width: `${Math.max(0, Math.min(data.budgetUsedPercentage, 100))}%`, backgroundColor: colors.accent }]} /></View> : null}
+              {data.budgetExists ? <AnimatedProgressBar
+                value={data.budgetUsedPercentage / 100}
+                trackColor={colors.border}
+                fillColor={colors.accent}
+                height={8}
+                accessibilityLabel="Monthly budget used"
+              /> : null}
               <View style={[styles.metrics, { borderTopColor: colors.border }]}>
                 <MetricTile label="Remaining" value={data.budgetExists ? formatCurrency(data.remainingBudget, 0) : '—'} colors={colors} />
                 <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
@@ -138,6 +131,8 @@ function MetricTile({ label, value, colors }: { label: string; value: string; co
 
 function CumulativeSpendingChart({ dailySpending, month, totalBudget, colors }: { dailySpending: Array<{ day: number; spending: number }>; month: string; totalBudget: number; colors: AppColors }) {
   const [width, setWidth] = useState(0);
+  const lineProgress = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotion();
   const daysInMonth = getMonthDayCount(month);
   const currentMonth = currentUtcMonth();
   const lastDay = month === currentMonth ? new Date().getUTCDate() : daysInMonth;
@@ -160,7 +155,33 @@ function CumulativeSpendingChart({ dailySpending, month, totalBudget, colors }: 
   const x = (day: number) => plotLeft + ((day - 1) / Math.max(lastDay - 1, 1)) * plotWidth;
   const y = (amount: number) => plotTop + plotHeight - (amount / (maxValue * 1.08)) * plotHeight;
   const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${x(point.day)} ${y(point.amount)}`).join(' ');
+  const pathLength = points.reduce((length, point, index) => {
+    if (index === 0) return length;
+    const previous = points[index - 1];
+    return length + Math.hypot(x(point.day) - x(previous.day), y(point.amount) - y(previous.amount));
+  }, 0);
+  const animationKey = `${month}:${totalBudget}:${dailySpending.map((point) => `${point.day}-${point.spending}`).join(',')}`;
   const tickDays = [...new Set([1, 5, 10, 15, 20, 25, lastDay].filter((day) => day <= lastDay))];
+
+  useEffect(() => {
+    if (width === 0 || pathLength === 0) return;
+    lineProgress.stopAnimation();
+    if (reducedMotion) {
+      lineProgress.setValue(1);
+      return;
+    }
+    lineProgress.setValue(0);
+    const animation = Animated.timing(lineProgress, {
+      toValue: 1,
+      duration: 700,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [animationKey, lineProgress, pathLength, reducedMotion, width]);
+
+  const lineDashOffset = lineProgress.interpolate({ inputRange: [0, 1], outputRange: [pathLength, 0] });
 
   function onLayout(event: LayoutChangeEvent) {
     setWidth(event.nativeEvent.layout.width);
@@ -187,7 +208,7 @@ function CumulativeSpendingChart({ dailySpending, month, totalBudget, colors }: 
               );
             })}
             {totalBudget > 0 ? <Line x1={plotLeft} x2={width - plotRight} y1={y(totalBudget)} y2={y(totalBudget)} stroke={colors.secondaryText} strokeDasharray="7 5" strokeWidth={2} /> : null}
-            {points.length > 1 ? <Path d={path} fill="none" stroke={colors.primary} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /> : null}
+            {points.length > 1 ? <AnimatedSvgPath d={path} fill="none" stroke={colors.primary} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pathLength} strokeDashoffset={lineDashOffset} /> : null}
             {tickDays.map((day) => <SvgText key={day} x={x(day)} y={chartHeight - 7} fill={colors.secondaryText} fontSize={10} textAnchor="middle">{day}</SvgText>)}
           </Svg>
         ) : null}
@@ -232,8 +253,6 @@ const styles = StyleSheet.create({
   percentSummary: { alignItems: 'flex-end', paddingBottom: 3, gap: 1 },
   percent: { fontSize: 19, lineHeight: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   percentCaption: { fontSize: 11, lineHeight: 15 },
-  progressTrack: { height: 8, borderRadius: radii.full, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: radii.full },
   metrics: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 14 },
   metric: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3 },
   metricValue: { fontSize: 16, lineHeight: 21, fontWeight: '700', fontVariant: ['tabular-nums'] },

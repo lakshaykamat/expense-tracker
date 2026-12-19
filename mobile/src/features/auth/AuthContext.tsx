@@ -16,6 +16,8 @@ import { clearLocalData, ensureCacheOwner } from '@/lib/storage/cache';
 import { getOutboxCount } from '@/lib/storage/outbox';
 import { getSmsReviewCount } from '@/features/detection/store';
 import { setDailySummaryEnabled } from '@/features/detection/nativeCapture';
+import { useSWRConfig } from 'swr';
+import { isUserQuery } from '@/features/expenses/queryKeys';
 
 type AuthState =
   | { status: 'loading' }
@@ -35,6 +37,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
+  const { mutate } = useSWRConfig();
+  const userId = state.status === 'signed-in' ? state.user.id : null;
 
   const restoreSession = useCallback(async () => {
     setState({ status: 'loading' });
@@ -91,9 +95,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await setDailySummaryEnabled(false);
     await clearLocalData();
+    if (userId) await mutate((key) => isUserQuery(key, userId), undefined, { revalidate: false });
     await apiClient.logout();
     setState({ status: 'signed-out' });
-  }, []);
+  }, [mutate, userId]);
 
   const value = useMemo<AuthContextValue>(
     () => ({ state, signIn, signUp, signOut, retryRestore: restoreSession }),

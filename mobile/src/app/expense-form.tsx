@@ -8,9 +8,8 @@ import { FormField } from '@/components/FormField';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import { useAuth } from '@/features/auth/AuthContext';
-import { EXPENSE_CATEGORIES, type Expense, type ExpenseInput } from '@/features/expenses/types';
-import { saveExpense } from '@/features/expenses/api';
-import { apiClient } from '@/lib/api/client';
+import { EXPENSE_CATEGORIES, type ExpenseInput } from '@/features/expenses/types';
+import { useExpense, useExpenseActions } from '@/features/expenses/hooks';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useAppColors } from '@/theme/useAppColors';
 import { radii } from '@/theme/radii';
@@ -28,33 +27,48 @@ function isValidDateOnly(value: string): boolean {
 export default function ExpenseFormScreen() {
   const colors = useAppColors();
   const { state } = useAuth();
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
-  const [date, setDate] = useState(dateOnly());
-  const [advancedExpanded, setAdvancedExpanded] = useState(Boolean(id));
-  const [loading, setLoading] = useState(Boolean(id));
+  const accountId = state.status === 'signed-in' ? state.user.id : null;
+  const { id, title: initialTitle, amount: initialAmount, description: initialDescription, category: initialCategory, date: initialDate } = useLocalSearchParams<{
+    id?: string;
+    title?: string;
+    amount?: string;
+    description?: string;
+    category?: string;
+    date?: string;
+  }>();
+  const [title, setTitle] = useState(initialTitle ?? '');
+  const [amount, setAmount] = useState(initialAmount ?? '');
+  const [description, setDescription] = useState(initialDescription ?? '');
+  const [category, setCategory] = useState<string>(initialCategory ?? EXPENSE_CATEGORIES[0]);
+  const [date, setDate] = useState(dateOnly(initialDate));
+  const [advancedExpanded, setAdvancedExpanded] = useState(false);
+  const expenseQuery = useExpense(accountId, id ?? null);
+  const expenseActions = useExpenseActions(accountId ?? '');
+  const loading = Boolean(id && !initialTitle && expenseQuery.isLoading);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!id) return;
-    let active = true;
-    apiClient.get<Expense>(`/expenses/${encodeURIComponent(id)}`)
-      .then((expense) => {
-        if (!active) return;
-        setTitle(expense.title);
-        setAmount(String(expense.amount));
-        setDescription(expense.description ?? '');
-        setCategory(expense.category ?? EXPENSE_CATEGORIES[0]);
-        setDate(dateOnly(expense.date));
-      })
-      .catch((reason: unknown) => { if (active) setError(getErrorMessage(reason)); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [id]);
+    if (initialTitle) {
+      setTitle(initialTitle);
+      setAmount(initialAmount ?? '');
+      setDescription(initialDescription ?? '');
+      setCategory(initialCategory ?? EXPENSE_CATEGORIES[0]);
+      setDate(dateOnly(initialDate));
+      return;
+    }
+    const expense = expenseQuery.data;
+    if (expense) {
+      setTitle(expense.title);
+      setAmount(String(expense.amount));
+      setDescription(expense.description ?? '');
+      setCategory(expense.category ?? EXPENSE_CATEGORIES[0]);
+      setDate(dateOnly(expense.date));
+    } else if (expenseQuery.error) {
+      setError(getErrorMessage(expenseQuery.error));
+    }
+  }, [id, initialAmount, initialCategory, initialDate, initialDescription, initialTitle, expenseQuery.data, expenseQuery.error]);
 
   if (state.status === 'loading') return <LoadingScreen />;
   if (state.status === 'signed-out') return <Redirect href="/sign-in" />;
@@ -90,7 +104,7 @@ export default function ExpenseFormScreen() {
     };
     setSaving(true); setError('');
     try {
-      await saveExpense(input, id);
+      await expenseActions.save(input, id);
       router.back();
     } catch (reason) {
       setError(getErrorMessage(reason));
