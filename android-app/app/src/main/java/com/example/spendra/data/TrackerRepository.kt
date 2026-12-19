@@ -77,7 +77,8 @@ class TrackerRepository @Inject constructor(
             if (store.read()?.user?.id == id) {
                 val month = currentMonth()
                 val loaded = dao.cache(id, "loaded:$month") != null
-                SpendingWidget.render(context, if (loaded) expenses(id, month).sumOf { it.amount } else null, signedIn = true)
+                SpendingWidget.render(context, if (loaded) expenses(id, month).sumOf { it.amount } else null,
+                    signedIn = true, budgetLimit = if (loaded) budget(id, month)?.limit else null)
             }
         }
         catch (e: CancellationException) { throw e }
@@ -158,6 +159,7 @@ class TrackerRepository @Inject constructor(
             put(id, "budget:$month", Budget(local, month, items, items.sumOf { it.amount ?: 0.0 },
                 previous?.spentAmount ?: expenses(id, month).sumOf { it.amount }))
         }
+        updateWidget(id)
         schedule()
     }
     suspend fun export(): String = locked { account(); remote.export() }

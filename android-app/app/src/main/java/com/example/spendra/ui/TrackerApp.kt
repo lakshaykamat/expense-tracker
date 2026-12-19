@@ -32,6 +32,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab("expenses", "Expenses", Icons.Outlined.CurrencyRupee),
     Tab("budgets", "Budgets", Icons.Outlined.AccountBalanceWallet),
+    Tab("insights", "Insights", Icons.Outlined.Insights),
     Tab("settings", "Settings", Icons.Outlined.Settings)
 )
 
@@ -173,6 +174,9 @@ private val tabs = listOf(
                             budgetSaveError = null
                             nav.navigate("budget-edit")
                         }
+                    }
+                    composable("insights") {
+                        AnalysisScreen(data, month) { vm.month.value = it }
                     }
                     composable("budget-edit") {
                         BudgetEditScreen(data.budget, { nav.popBackStack() }, budgetSaving, budgetSaveError) { items ->

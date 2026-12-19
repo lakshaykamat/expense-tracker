@@ -1,6 +1,36 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp" android:background="@drawable/widget_background">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Spendra · This month" android:textColor="#D1FAE5" android:textSize="14sp"/>
-    <TextView android:id="@+id/widget_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold"/>
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical"
+    android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+    android:background="@drawable/widget_background">
+
+    <TextView android:id="@+id/widget_heading"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Spendra" android:textColor="#52605F" android:textSize="11sp" android:includeFontPadding="false" />
+    <TextView android:id="@+id/widget_amount"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Open Spendra" android:textColor="#102735" android:textSize="24sp" android:includeFontPadding="false"
+        android:textStyle="bold" android:maxLines="1" android:ellipsize="end"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="16sp" android:autoSizeMaxTextSize="24sp" />
+    <ProgressBar android:id="@+id/widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="4dp"
+        android:layout_marginTop="3dp" android:layout_marginBottom="3dp"
+        android:max="1000" android:progress="0" android:progressDrawable="@drawable/widget_progress_drawable"
+        android:visibility="gone" />
+    <LinearLayout android:id="@+id/widget_budget_row"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:visibility="gone">
+        <TextView android:id="@+id/widget_remaining" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textColor="#52605F" android:textSize="11sp"
+            android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_budget" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:gravity="end" android:textColor="#52605F"
+            android:textSize="11sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <TextView android:id="@+id/widget_no_budget"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="No monthly budget" android:textColor="#52605F" android:textSize="11sp"
+        android:includeFontPadding="false" android:visibility="gone" />
 </LinearLayout>

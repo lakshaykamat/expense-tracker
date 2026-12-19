@@ -1,4 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="180dp" android:minHeight="80dp" android:targetCellWidth="3" android:targetCellHeight="2"
+    android:minWidth="180dp" android:minHeight="64dp" android:minResizeHeight="64dp"
+    android:targetCellWidth="3" android:targetCellHeight="1"
     android:updatePeriodMillis="1800000" android:initialLayout="@layout/spending_widget"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>

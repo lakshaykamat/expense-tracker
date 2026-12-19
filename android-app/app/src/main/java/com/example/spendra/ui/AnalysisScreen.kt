@@ -1,85 +1,92 @@
 package com.example.spendra.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.spendra.data.*
 import java.time.YearMonth
+import java.text.DecimalFormat
 
 @Composable fun AnalysisScreen(data: ScreenData, month: String, change: (String) -> Unit) {
     val analysis = remember(data.expenses) { analyze(data.expenses) }
-    val current = currentMonth()
-    val previous = shiftMonth(current, -1)
     Page {
         PageHeader("Insights")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("This month" to current, "Last month" to previous).forEach { (label, value) ->
-                FilterChip(selected = month == value, onClick = { change(value) }, label = { Text(label) })
-            }
-        }
         MonthPicker(month, change)
         if (!data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
-        Panel {
-            SectionTitle("Total: ${displayMoney(analysis.total)}")
-            data.budget?.let { b ->
-                if (b.limit > 0) MutedText("Budget progress: ${(analysis.total / b.limit * 100).toInt()}% used")
-            }
-            if (analysis.total == 0.0) Empty("No spending recorded.")
-            else {
-                val weeks = (YearMonth.parse(month).lengthOfMonth() + 6) / 7
-                val max = analysis.weekly.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                val palette = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurfaceVariant,
-                    MaterialTheme.colorScheme.primary.copy(alpha = .65f), MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f))
-                val groups = remember(data.expenses, weeks) {
-                    (1..weeks).associateWith { week ->
-                        data.expenses.filter { e ->
-                            val day = e.date.take(10).substringAfterLast('-').toIntOrNull()
-                            day != null && (day - 1) / 7 + 1 == week
-                        }.groupBy { it.category ?: "Miscellaneous" }.mapValues { it.value.sumOf { e -> e.amount } }
-                    }
+        if (data.cached || data.expenses.isNotEmpty()) {
+            Summary(analysis.total, data.budget)
+            if (analysis.total > 0) {
+                SectionTitle("Weekly spending")
+                Panel(contentPadding = 16.dp, spacing = 10.dp) {
+                    WeeklySpending(month, analysis.weekly)
                 }
-                val categories = analysis.category.keys.toList()
-                Canvas(Modifier.fillMaxWidth().height(130.dp).semantics {
-                    contentDescription = "Weekly spending. " + analysis.weekly.entries.joinToString { "Week ${it.key}: ${displayMoney(it.value)}" }
-                }) {
-                    val width = size.width / weeks
-                    for (week in 1..weeks) {
-                        var bottom = size.height
-                        val group = groups[week].orEmpty()
-                        categories.forEachIndexed { index, category ->
-                            val height = ((group[category] ?: 0.0) / max * size.height).toFloat()
-                            if (height > 0) {
-                                bottom -= height
-                                drawRect(palette[index % palette.size], Offset((week - 1) * width + width * .22f, bottom),
-                                    Size(width * .56f, height))
+                SectionTitle("Category breakdown")
+                Panel(contentPadding = 16.dp, spacing = 14.dp) {
+                    analysis.category.forEach { (category, amount) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CategoryBadge(category)
+                                Spacer(Modifier.width(10.dp))
+                                Text(category, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Text(displayMoney(amount), style = MaterialTheme.typography.titleSmall)
                             }
+                            SpendingProgress(amount, analysis.total)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    for (week in 1..weeks) MutedText("W$week")
+                SectionTitle("Largest expenses")
+                Panel(contentPadding = 16.dp, spacing = 8.dp) {
+                    analysis.largest.forEachIndexed { index, expense ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CategoryBadge(expense.category)
+                            Spacer(Modifier.width(10.dp))
+                            Text(expense.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(displayMoney(expense.amount), style = MaterialTheme.typography.titleSmall)
+                        }
+                        if (index < analysis.largest.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .5f))
+                    }
                 }
+            } else {
+                Panel(contentPadding = 16.dp) { MutedText("No spending recorded for this month.") }
             }
         }
-        SectionTitle("Category breakdown")
-        if (analysis.category.isEmpty()) Empty("No categories yet.")
-        analysis.category.forEach { (category, amount) ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ItemLine(category, "${(amount / analysis.total * 100).toInt()}% · ${displayMoney(amount)}")
-                SpendingProgress(amount, analysis.total)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable private fun WeeklySpending(month: String, weekly: Map<Int, Double>) {
+    val weeks = (YearMonth.parse(month).lengthOfMonth() + 6) / 7
+    val max = weekly.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (week in 1..weeks) {
+            val amount = weekly[week] ?: 0.0
+            Column(Modifier.weight(1f).semantics { contentDescription = "Week $week, ${displayMoney(amount)}" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.BottomCenter) {
+                    if (amount > 0) Box(Modifier.fillMaxWidth(.65f).fillMaxHeight((amount / max).toFloat().coerceIn(0f, 1f))
+                        .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(MaterialTheme.colorScheme.primary))
+                }
+                Text("W$week", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(compactAmount(amount), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
-        SectionTitle("Largest expenses")
-        if (analysis.largest.isEmpty()) Empty("No expenses yet.")
-        analysis.largest.forEach { ItemLine(it.title, displayMoney(it.amount)) }
-        SectionTitle("Weekly totals")
-        analysis.weekly.forEach { (week, amount) -> ItemLine("Week $week", displayMoney(amount)) }
+    }
+}
+
+private fun compactAmount(value: Double): String {
+    val format = DecimalFormat("0.#")
+    return when {
+        value >= 10_000_000 -> "₹${format.format(value / 10_000_000)}Cr"
+        value >= 100_000 -> "₹${format.format(value / 100_000)}L"
+        value >= 1_000 -> "₹${format.format(value / 1_000)}k"
+        else -> "₹${format.format(value)}"
     }
 }

@@ -3,12 +3,16 @@ package com.example.spendra.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.spendra.data.*
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +21,7 @@ import kotlinx.coroutines.withContext
 @Composable fun DataToolsScreen(vm: TrackerViewModel, data: ScreenData, back: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf<List<ExpenseInput>?>(null) }
+    var showFormat by remember { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) vm.action {
             val csv = vm.repo.export()
@@ -50,6 +55,11 @@ import kotlinx.coroutines.withContext
             SettingsItem(
                 icon = Icons.Default.UploadFile,
                 title = "Import CSV",
+                trailingAction = {
+                    IconButton(onClick = { showFormat = true }) {
+                        Icon(Icons.Default.Info, "CSV format information", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
                 onClick = { import.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
             )
             SettingsDivider()
@@ -59,6 +69,18 @@ import kotlinx.coroutines.withContext
                 onClick = { export.launch("spendra-export.csv") }
             )
         }
+    }
+    if (showFormat) {
+        AlertDialog(onDismissRequest = { showFormat = false }, title = { Text("CSV format") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectionContainer {
+                    Text("EXPENSES\ntitle,amount,date\nLunch,150,2026-02-01",
+                        fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                }
+                MutedText("Optional columns: category, description.")
+                MutedText("Use YYYY-MM-DD dates. Up to 100 expenses per file.")
+            }
+        }, confirmButton = { TextButton(onClick = { showFormat = false }) { Text("Done") } })
     }
     preview?.let { list ->
         AlertDialog(onDismissRequest = { preview = null }, title = { Text("Import expenses?") },

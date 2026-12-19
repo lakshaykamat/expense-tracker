@@ -237,6 +237,7 @@ import com.example.spendra.data.*
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
+    trailingAction: @Composable () -> Unit = {},
     onClick: () -> Unit
 ) {
     Row(
@@ -252,6 +253,7 @@ import com.example.spendra.data.*
             )
             if (subtitle != null) MutedText(subtitle)
         }
+        trailingAction()
         Icon(
             Icons.Default.ChevronRight, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
