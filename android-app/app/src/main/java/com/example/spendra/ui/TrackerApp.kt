@@ -109,7 +109,8 @@ private val tabs = listOf(
         val scope = rememberCoroutineScope()
         var candidate by remember { mutableStateOf<Candidate?>(null) }
         var deleting by remember { mutableStateOf<Expense?>(null) }
-        var budgetForm by remember { mutableStateOf(false) }
+        var budgetSaving by remember { mutableStateOf(false) }
+        var budgetSaveError by remember { mutableStateOf<String?>(null) }
         fun add() { edit = null; candidate = null; form = true }
         fun editExpense(e: Expense) { edit = e; candidate = null; form = true }
         fun navigate(destination: String) {
@@ -122,7 +123,7 @@ private val tabs = listOf(
         LaunchedEffect(review) {
             if (review) { nav.navigate("review") { launchSingleTop = true }; consumeReview() }
         }
-        val showBar = route != "data-tools" && route != "review"
+        val showBar = route != "data-tools" && route != "review" && route != "budget-edit"
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = { if (showBar) TrackerNavigation(route, ::navigate) },
             floatingActionButton = {
                 if (route == "expenses" || route == "all-expenses") {
@@ -168,7 +169,32 @@ private val tabs = listOf(
                         }
                     }
                     composable("budgets") {
-                        BudgetsScreen(data, month, { vm.month.value = it }) { budgetForm = true }
+                        BudgetsScreen(data, month, { vm.month.value = it }) {
+                            budgetSaveError = null
+                            nav.navigate("budget-edit")
+                        }
+                    }
+                    composable("budget-edit") {
+                        BudgetEditScreen(data.budget, { nav.popBackStack() }, budgetSaving, budgetSaveError) { items ->
+                            if (!budgetSaving) {
+                                budgetSaving = true
+                                budgetSaveError = null
+                                val budgetId = data.budget?._id
+                                scope.launch {
+                                    try {
+                                        vm.repo.saveBudget(month, items, budgetId)
+                                        nav.popBackStack()
+                                        scope.launch { snackbar.showSnackbar("Budget saved") }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        budgetSaveError = e.message ?: "Unable to save budget. Please try again."
+                                    } finally {
+                                        budgetSaving = false
+                                    }
+                                }
+                            }
+                        }
                     }
                     composable("review") {
                         Page {
@@ -235,9 +261,6 @@ private val tabs = listOf(
                     vm.action { vm.repo.deleteExpense(e) }
                 }
             }
-        }
-        if (budgetForm) BudgetDialog(month, data.budget, { budgetForm = false }) { items ->
-            vm.action { vm.repo.saveBudget(month, items, data.budget?._id); budgetForm = false }
         }
     }
 }
