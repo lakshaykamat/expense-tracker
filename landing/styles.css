@@ -16,3 +16,74 @@
 .brand img{width:40px;height:40px;object-fit:contain}
 footer .brand img{width:34px;height:34px}
 @media(max-width:700px){nav .brand img{width:32px;height:32px;margin-right:7px}nav .button.small{padding:12px 14px;gap:16px}}
+/* Responsive layout: keep text readable and controls comfortable at every size. */
+.hero>*,.steps-section>*,.privacy>*,.download-inner>*{min-width:0}
+.button{min-height:44px}
+.nav-links a,footer>div a,.release-link{min-height:44px}
+.hero-actions{flex-wrap:wrap}
+@media(min-width:701px) and (max-width:1000px){
+ h1{font-size:clamp(42px,5.8vw,58px);letter-spacing:-2.5px}
+ .hero{min-height:660px}
+ .hero-visual{min-height:540px}
+ .hero-actions{gap:20px}
+ .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .screens{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+ .screens .phone{max-width:280px;margin-inline:auto;border-radius:25px}
+ .screens figcaption{max-width:280px;margin-inline:auto}
+ .steps-section,.privacy{gap:36px}
+ .download-inner{grid-template-columns:1fr 1fr;gap:32px}
+ .download h2{font-size:44px}
+ .download-panel{padding-left:24px}
+}
+@media(max-width:700px){
+ .hero{padding-top:36px}
+ .hero-visual{min-height:0;padding:64px 28px 46px}
+ .hero-phone{width:min(100%,250px);margin-top:0}
+ .visual-caption{letter-spacing:1px;gap:10px}
+ .section{padding-block:64px}
+ nav{padding-bottom:0;row-gap:14px}
+ .nav-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line);padding-block:3px}
+ .nav-links a{justify-content:center;min-height:48px;font-size:13px;font-weight:500;gap:5px;white-space:nowrap}
+ .nav-links a:hover{background:#00845f08}
+ .nav-links .lucide-github{display:none}
+ .nav-links .external-icon{width:12px;height:12px}
+ .steps li{gap:20px}
+ .steps li>span{flex-shrink:0}
+ .privacy-details summary{min-height:44px}
+ footer>div a{justify-content:center}
+}
+@media(max-width:540px){
+ .feature-grid{grid-template-columns:1fr;row-gap:28px}
+ .feature-grid article{padding-top:20px}
+ .feature-grid h3{font-size:18px;margin-top:8px}
+ .feature-grid p{font-size:15px;line-height:1.7;max-width:40ch}
+ .feature-icon{height:35px}
+ .hero-actions{gap:20px}
+ .hero-actions .button{width:100%}
+ .hero-actions .text-link{min-height:44px;margin-inline:auto}
+ .fine{font-size:11px;text-align:center}
+ .screens{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(76vw,280px);gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:2px;padding:2px 2px 20px;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--green) transparent}
+ .screens figure{scroll-snap-align:start}
+ .screens figcaption{font-size:14px}
+ .screens .phone{border-radius:26px}
+ .showcase-heading{margin-bottom:32px}
+ .showcase-hint{font-size:12px;line-height:1.6;color:var(--muted);margin:18px 0 0}
+ .download h2{font-size:clamp(36px,10vw,45px)}
+}
+@media(min-width:541px){.showcase-hint{display:none}}
+@media(max-width:360px){
+ .wrap{width:calc(100% - 32px)}
+ h1{font-size:42px;letter-spacing:-2.5px}
+ h2{font-size:32px}
+ nav .brand{font-size:23px}
+ nav .button.small{padding-inline:12px;gap:10px}
+ .visual-caption{font-size:7px;left:14px;right:14px}
+ .hero-visual{padding-inline:30px}
+ .principles{gap:18px 12px;font-size:10px}
+}
+@media(max-width:700px){.hero-actions .text-link{display:none}}
+
+/* Individual feature cards keep the section heading outside the grid. */
+.feature-grid article{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:28px}
+@media(max-width:1000px){.feature-grid{gap:24px}.feature-grid article{padding:24px}}
+@media(max-width:540px){.feature-grid{row-gap:18px}.feature-grid article{padding:24px}}
