@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { Link, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -78,9 +79,12 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           automaticallyAdjustKeyboardInsets
         >
           <View style={styles.content}>
-            <View style={[styles.brandMark, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.brandInitial, { color: colors.onPrimary }]}>₹</Text>
-            </View>
+            <Image
+              source={require('../../../assets/app-logo.png')}
+              style={styles.brandLogo}
+              resizeMode="contain"
+              accessibilityLabel="Spendra app logo"
+            />
             <Text style={[styles.eyebrow, { color: colors.accent }]}>Spendra</Text>
             <Text style={[styles.title, { color: colors.text }]}>
               {isSignUp ? 'Start with a clear view.' : 'Welcome back.'}
@@ -91,7 +95,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 : 'Sign in to continue to your account.'}
             </Text>
 
-            <View style={[styles.form, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.form}>
               {formError ? (
                 <Text
                   accessibilityRole="alert"
@@ -166,12 +170,11 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 36 },
   content: { width: '100%', maxWidth: 460, alignSelf: 'center' },
-  brandMark: { width: 48, height: 48, borderRadius: radii.card, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-  brandInitial: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  brandLogo: { width: 56, height: 56, borderRadius: radii.card, marginBottom: 24 },
   eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.1, marginBottom: 10 },
   title: { fontSize: 30, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
   subtitle: { fontSize: 16, lineHeight: 24, marginTop: 8, marginBottom: 28 },
-  form: { borderWidth: 1, borderRadius: radii.card, padding: 20, gap: 20 },
+  form: { gap: 20 },
   formError: { fontSize: 14, lineHeight: 20, padding: 12, borderRadius: radii.subtle, overflow: 'hidden' },
   switchPrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24, flexWrap: 'wrap' },
   switchText: { fontSize: 14, lineHeight: 20 },

@@ -1,5 +1,6 @@
 import { usePathname, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChartPie, IndianRupee, UserRound, Wallet } from 'lucide-react-native';
 import { useAppColors } from '@/theme/useAppColors';

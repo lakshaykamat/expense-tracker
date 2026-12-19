@@ -1,9 +1,26 @@
+const currencyFormatters = new Map<number, Intl.NumberFormat>();
+const expenseDateFormatter = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'Asia/Kolkata',
+});
+const monthFormatter = new Intl.DateTimeFormat('en-IN', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
 export function formatCurrency(amount: number, maximumFractionDigits = 2): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits,
-  }).format(amount);
+  let formatter = currencyFormatters.get(maximumFractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits,
+    });
+    currencyFormatters.set(maximumFractionDigits, formatter);
+  }
+  return formatter.format(amount);
 }
 
 export function currentUtcMonth(): string {
@@ -12,18 +29,10 @@ export function currentUtcMonth(): string {
 
 export function formatExpenseDate(value: string): string {
   const date = value.slice(0, 10);
-  return new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'Asia/Kolkata',
-  });
+  return expenseDateFormatter.format(new Date(`${date}T00:00:00.000Z`));
 }
 
 export function formatMonth(value: string): string {
   const [year, month] = value.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-IN', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return monthFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
 }

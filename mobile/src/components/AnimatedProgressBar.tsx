@@ -25,7 +25,7 @@ export function AnimatedProgressBar({ value, trackColor, fillColor, height, acce
 
     const animation = Animated.timing(progress, {
       toValue: normalizedValue,
-      duration: 550,
+      duration: 250,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });

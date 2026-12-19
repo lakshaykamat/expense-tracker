@@ -1,6 +1,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, FlatList, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Easing, FlatList, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CarFront, Check, Clapperboard, Dumbbell, GraduationCap, Heart, House, Laptop, MessageSquare, Pencil, Plane, Pizza, Plus, Receipt, Shirt, Sparkles, Trash2, Utensils, User, WalletCards, WalletMinimal, Users, X } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
@@ -12,13 +13,14 @@ import { ReviewTransactionCard, type ReviewValues } from '@/features/detection/R
 import { listSmsReviewQueue, removeSmsReviewItem, syncNativeSmsCandidates, syncNativeSmsSettings, type ReviewTransaction } from '@/features/detection/store';
 import { updateDailySummary } from '@/features/detection/nativeCapture';
 import { useAuth } from '@/features/auth/AuthContext';
-import { syncOutbox } from '@/features/expenses/api';
+import { refreshCachedData, syncOutbox } from '@/features/expenses/api';
 import { useBudget, useExpenseActions, useExpenses } from '@/features/expenses/hooks';
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseInput } from '@/features/expenses/types';
 import { getErrorMessage } from '@/lib/api/errors';
 import { currentUtcMonth, formatCurrency, formatExpenseDate } from '@/lib/format';
 import { useAppColors } from '@/theme/useAppColors';
 import { radii } from '@/theme/radii';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type RecentListItem =
   | { type: 'expense'; expense: Expense }
@@ -32,10 +34,9 @@ export default function HomeScreen() {
   const expensesQuery = useExpenses(accountId, month);
   const budgetQuery = useBudget(accountId, month);
   const expenseActions = useExpenseActions(accountId ?? '');
-  const { data: expenseResult, error: queryError, isLoading: loading, isOffline, pendingCount, mutate: refreshExpenses } = expensesQuery;
+  const { data: expenseResult, error: queryError, isLoading: loading, pendingCount, mutate: refreshExpenses } = expensesQuery;
   const expenses = expenseResult?.value ?? [];
   const { mutate: refreshBudget } = budgetQuery;
-  const budgetOffline = budgetQuery.isOffline;
   const budgetLimit = budgetQuery.data?.value?.essentialItems.reduce((sum, item) => sum + (item.amount ?? 0), 0) ?? 0;
   const [showAllExpenses, setShowAllExpenses] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -45,6 +46,10 @@ export default function HomeScreen() {
   const [reviewError, setReviewError] = useState('');
   const [actionError, setActionError] = useState('');
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const deleteDialogProgress = useRef(new Animated.Value(0)).current;
+  const isClosingDeleteDialog = useRef(false);
+  const reducedMotion = useReducedMotion();
   const [signOutError, setSignOutError] = useState('');
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -54,13 +59,12 @@ export default function HomeScreen() {
       .then(setReviewItems)
       .catch(() => undefined);
     try {
-      const [freshExpenses] = await Promise.all([refreshExpenses(), refreshBudget()]);
-      if (freshExpenses?.value && month === currentUtcMonth()) {
-        const dateParts = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-        const datePart = (type: Intl.DateTimeFormatPartTypes) => dateParts.find((part) => part.type === type)?.value ?? '';
-        const today = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
-        const dailyTotal = freshExpenses.value.reduce((sum, expense) => sum + (expense.date.slice(0, 10) === today ? expense.amount : 0), 0);
-        await updateDailySummary(today, dailyTotal);
+      if (refresh) {
+        await syncOutbox();
+        const refreshedMonths = await refreshCachedData(true, [month]);
+        if (refreshedMonths.includes(month)) {
+          await Promise.all([refreshExpenses(), refreshBudget()]);
+        }
       }
     } catch {
       // SWR exposes query errors to the screen; keep refresh gestures quiet here.
@@ -70,17 +74,68 @@ export default function HomeScreen() {
   }, [month, refreshBudget, refreshExpenses]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    if (month !== currentUtcMonth()) return;
+    const dateParts = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const datePart = (type: Intl.DateTimeFormatPartTypes) => dateParts.find((part) => part.type === type)?.value ?? '';
+    const today = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
+    const dailyTotal = expenses.reduce((sum, expense) => sum + (expense.date.slice(0, 10) === today ? expense.amount : 0), 0);
+    void updateDailySummary(today, dailyTotal);
+  }, [expenses, month]);
   useEffect(() => { setShowAllExpenses(false); }, [month]);
+  useEffect(() => {
+    if (!deleteDialogVisible || isClosingDeleteDialog.current) return;
+    if (reducedMotion) {
+      deleteDialogProgress.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(deleteDialogProgress, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [deleteDialogProgress, deleteDialogVisible, reducedMotion]);
+
   const confirmDelete = useCallback((expense: Expense) => {
+    isClosingDeleteDialog.current = false;
+    deleteDialogProgress.stopAnimation();
+    deleteDialogProgress.setValue(0);
     setExpenseToDelete(expense);
-  }, []);
+    setDeleteDialogVisible(true);
+  }, [deleteDialogProgress]);
+
+  const closeDeleteDialog = useCallback(() => {
+    if (!deleteDialogVisible || isClosingDeleteDialog.current) return;
+    isClosingDeleteDialog.current = true;
+    deleteDialogProgress.stopAnimation();
+    const finishClose = () => {
+      isClosingDeleteDialog.current = false;
+      setDeleteDialogVisible(false);
+      setExpenseToDelete(null);
+    };
+    if (reducedMotion) {
+      finishClose();
+      return;
+    }
+    Animated.timing(deleteDialogProgress, {
+      toValue: 0,
+      duration: 120,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) finishClose();
+    });
+  }, [deleteDialogProgress, deleteDialogVisible, reducedMotion]);
 
   const deleteConfirmedExpense = useCallback(() => {
-    if (!expenseToDelete) return;
+    if (!expenseToDelete || isClosingDeleteDialog.current) return;
     const id = expenseToDelete._id;
-    setExpenseToDelete(null);
+    closeDeleteDialog();
     void expenseActions.remove(id, month).catch((reason) => setActionError(getErrorMessage(reason)));
-  }, [expenseActions, expenseToDelete, month]);
+  }, [closeDeleteDialog, expenseActions, expenseToDelete, month]);
 
   const recentItems = useMemo<RecentListItem[]>(() => {
     const recentExpenses = (showAllExpenses ? expenses : expenses.slice(0, 10))
@@ -94,16 +149,76 @@ export default function HomeScreen() {
       return rightDate.localeCompare(leftDate);
     });
   }, [expenses, month, reviewItems, showAllExpenses]);
-  const renderRecentItem = ({ item }: { item: RecentListItem }) => {
+  const confirmSmsExpense = useCallback(async (item: ReviewTransaction, values?: ReviewValues) => {
+    const amount = Number(values?.amount ?? item.amount);
+    const title = (values?.title ?? item.title).trim();
+    const date = values?.date ?? item.date;
+    const category = values?.category ?? 'Miscellaneous';
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+    if (title.length < 3 || title.length > 100 || !Number.isFinite(amount) || amount <= 0 || !parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date || !(EXPENSE_CATEGORIES as readonly string[]).includes(category)) {
+      setReviewError('Enter a title, a positive amount, and a valid date.');
+      return;
+    }
+    setReviewBusyId(item.fingerprint);
+    setReviewError('');
+    try {
+      const input: ExpenseInput = { title, amount, date, category, source: 'mobile_sms' };
+      await expenseActions.save(input, undefined, `sms-${item.mutationId}`);
+      await removeSmsReviewItem(item.fingerprint);
+      setReviewItems((current) => current.filter((entry) => entry.fingerprint !== item.fingerprint));
+      setEditingReviewItem((current) => current?.fingerprint === item.fingerprint ? null : current);
+    } catch (reason) {
+      setReviewError(getErrorMessage(reason));
+    } finally {
+      setReviewBusyId('');
+    }
+  }, [expenseActions]);
+
+  const dismissSmsExpense = useCallback(async (item: ReviewTransaction) => {
+    setReviewBusyId(item.fingerprint);
+    setReviewError('');
+    try {
+      await removeSmsReviewItem(item.fingerprint);
+      setReviewItems((current) => current.filter((entry) => entry.fingerprint !== item.fingerprint));
+      setEditingReviewItem((current) => current?.fingerprint === item.fingerprint ? null : current);
+    } catch (reason) {
+      setReviewError(getErrorMessage(reason));
+    } finally {
+      setReviewBusyId('');
+    }
+  }, []);
+
+  const confirmDismissSmsExpense = useCallback((item: ReviewTransaction) => {
+    Alert.alert('Remove detected transaction?', `“${item.title}” will be dismissed without saving.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => { void dismissSmsExpense(item); } },
+    ]);
+  }, [dismissSmsExpense]);
+
+  const editExpense = useCallback((expense: Expense) => {
+    router.push({
+      pathname: '/expense-form',
+      params: {
+        id: expense._id,
+        title: expense.title,
+        amount: String(expense.amount),
+        description: expense.description ?? '',
+        category: expense.category ?? 'Miscellaneous',
+        date: expense.date.slice(0, 10),
+      },
+    });
+  }, []);
+
+  const renderRecentItem = useCallback(({ item }: { item: RecentListItem }) => {
     if (item.type === 'sms-review') {
       return (
         <PendingSmsRow
           item={item.item}
           colors={colors}
           busy={reviewBusyId === item.item.fingerprint}
-          onConfirm={() => void confirmSmsExpense(item.item)}
-          onEdit={() => setEditingReviewItem(item.item)}
-          onSwipeDismiss={() => confirmDismissSmsExpense(item.item)}
+          onConfirm={confirmSmsExpense}
+          onEdit={setEditingReviewItem}
+          onSwipeDismiss={confirmDismissSmsExpense}
         />
       );
     }
@@ -111,21 +226,11 @@ export default function HomeScreen() {
       <SwipeableExpenseRow
         expense={item.expense}
         colors={colors}
-        onEdit={() => router.push({
-          pathname: '/expense-form',
-          params: {
-            id: item.expense._id,
-            title: item.expense.title,
-            amount: String(item.expense.amount),
-            description: item.expense.description ?? '',
-            category: item.expense.category ?? 'Miscellaneous',
-            date: item.expense.date.slice(0, 10),
-          },
-        })}
-        onDelete={() => confirmDelete(item.expense)}
+        onEdit={editExpense}
+        onDelete={confirmDelete}
       />
     );
-  };
+  }, [colors, confirmDelete, confirmDismissSmsExpense, confirmSmsExpense, editExpense, reviewBusyId]);
 
   if (state.status === 'loading') return <LoadingScreen />;
   if (state.status === 'signed-out') return <Redirect href="/sign-in" />;
@@ -143,52 +248,6 @@ export default function HomeScreen() {
 
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
   const error = actionError || (queryError ? getErrorMessage(queryError) : '');
-
-  async function confirmSmsExpense(item: ReviewTransaction, values?: ReviewValues) {
-    const amount = Number(values?.amount ?? item.amount);
-    const title = (values?.title ?? item.title).trim();
-    const date = values?.date ?? item.date;
-    const category = values?.category ?? 'Miscellaneous';
-    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
-    if (title.length < 3 || title.length > 100 || !Number.isFinite(amount) || amount <= 0 || !parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date || !(EXPENSE_CATEGORIES as readonly string[]).includes(category)) {
-      setReviewError('Enter a title, a positive amount, and a valid date.');
-      return;
-    }
-    setReviewBusyId(item.fingerprint);
-    setReviewError('');
-    try {
-      const input: ExpenseInput = { title, amount, date, category, source: 'mobile_sms' };
-      await expenseActions.save(input, undefined, `sms-${item.mutationId}`);
-      await removeSmsReviewItem(item.fingerprint);
-      setReviewItems((current) => current.filter((entry) => entry.fingerprint !== item.fingerprint));
-      if (editingReviewItem?.fingerprint === item.fingerprint) setEditingReviewItem(null);
-    } catch (reason) {
-      setReviewError(getErrorMessage(reason));
-    } finally {
-      setReviewBusyId('');
-    }
-  }
-
-  async function dismissSmsExpense(item: ReviewTransaction) {
-    setReviewBusyId(item.fingerprint);
-    setReviewError('');
-    try {
-      await removeSmsReviewItem(item.fingerprint);
-      setReviewItems((current) => current.filter((entry) => entry.fingerprint !== item.fingerprint));
-      if (editingReviewItem?.fingerprint === item.fingerprint) setEditingReviewItem(null);
-    } catch (reason) {
-      setReviewError(getErrorMessage(reason));
-    } finally {
-      setReviewBusyId('');
-    }
-  }
-
-  function confirmDismissSmsExpense(item: ReviewTransaction) {
-    Alert.alert('Remove detected transaction?', `“${item.title}” will be dismissed without saving.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => { void dismissSmsExpense(item); } },
-    ]);
-  }
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -230,7 +289,6 @@ export default function HomeScreen() {
               </View>
             )}
             {reviewError ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{reviewError}</Text> : null}
-            {isOffline || budgetOffline ? <Text style={[styles.offline, { color: colors.secondaryText }]}>Offline · showing saved data</Text> : null}
             {pendingCount > 0 ? <Pressable accessibilityRole="button" onPress={() => { void syncOutbox().then(() => load(true)); }} style={[styles.syncBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.offline, { color: colors.text }]}>{pendingCount} change{pendingCount === 1 ? '' : 's'} waiting to sync · Tap to retry</Text></Pressable> : null}
             {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
             <View style={styles.sectionHeading}><Text style={[styles.sectionTitle, { color: colors.text }]}>Recent expenses</Text>{expenses.length > 10 ? <Pressable accessibilityRole="button" onPress={() => setShowAllExpenses((current) => !current)} hitSlop={8}><Text style={[styles.seeAll, { color: colors.primary }]}>{showAllExpenses ? 'Show less' : 'Show all'}</Text></Pressable> : null}</View>
@@ -288,13 +346,13 @@ export default function HomeScreen() {
         </View>
       </Modal>
       <Modal
-        visible={expenseToDelete !== null}
+        visible={deleteDialogVisible}
         transparent
-        animationType="fade"
-        onRequestClose={() => setExpenseToDelete(null)}
+        animationType="none"
+        onRequestClose={closeDeleteDialog}
       >
-        <View style={styles.deleteModalBackdrop}>
-          <View style={[styles.deleteModal, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Animated.View style={[styles.deleteModalBackdrop, { opacity: deleteDialogProgress }]}>
+          <Animated.View style={[styles.deleteModal, { backgroundColor: colors.surface, borderColor: colors.border, transform: [{ scale: deleteDialogProgress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }]}>
             <View style={[styles.deleteIconWrap, { backgroundColor: colors.errorSurface }]}>
               <Trash2 size={25} color={colors.error} strokeWidth={2.2} />
             </View>
@@ -311,14 +369,14 @@ export default function HomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="No, cancel"
-                onPress={() => setExpenseToDelete(null)}
+                onPress={closeDeleteDialog}
                 style={({ pressed }) => [styles.deleteCancelButton, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.78 : 1 }]}
               >
                 <Text style={[styles.deleteButtonLabel, { color: colors.secondaryText }]}>No, cancel</Text>
               </Pressable>
             </View>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
       <Pressable accessibilityRole="button" accessibilityLabel="Add expense" onPress={() => router.push('/expense-form')} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, opacity: pressed ? 0.84 : 1 }]}><Plus size={25} color={colors.onPrimary} strokeWidth={2} /></Pressable>
       </View>
@@ -335,7 +393,7 @@ const styles = StyleSheet.create({
   reviewModalBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)', padding: 16 }, reviewModal: { width: '100%', maxWidth: 520, maxHeight: '88%', alignSelf: 'center', borderRadius: radii.card, padding: 16, gap: 12 }, reviewModalHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, reviewModalClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   deleteModalBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)', padding: 20 }, deleteModal: { width: '100%', maxWidth: 440, alignSelf: 'center', borderWidth: 1, borderRadius: 24, paddingHorizontal: 24, paddingVertical: 28, alignItems: 'center', gap: 18, elevation: 12, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, deleteIconWrap: { width: 58, height: 58, borderRadius: 29, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, deleteTitle: { width: '100%', fontSize: 17, lineHeight: 25, fontWeight: '500', textAlign: 'center' }, deleteActions: { width: '100%', flexDirection: 'row', gap: 12, marginTop: 2 }, deleteConfirmButton: { flex: 1, minHeight: 50, paddingHorizontal: 10, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center' }, deleteCancelButton: { flex: 1, minHeight: 50, paddingHorizontal: 10, borderWidth: 1, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center' }, deleteButtonLabel: { fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   expenseSkeletonList: { gap: 0 }, expenseSkeletonRow: { minHeight: 70, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }, expenseSkeletonIcon: { width: 42, height: 42, borderRadius: radii.full }, expenseSkeletonDetails: { flex: 1, gap: 7 },
-  offline: { fontSize: 13 }, error: { fontSize: 14, lineHeight: 20 }, sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' }, sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 4 }, seeAll: { fontSize: 13, fontWeight: '700' },
+  error: { fontSize: 14, lineHeight: 20 }, sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' }, sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 4 }, seeAll: { fontSize: 13, fontWeight: '700' },
   syncBanner: { minHeight: 44, borderWidth: 1, borderRadius: radii.control, justifyContent: 'center', paddingHorizontal: 12 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: radii.card, padding: 24, alignItems: 'center', gap: 8 }, emptyIllustration: { width: 88, height: 78, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }, emptyIllustrationCircle: { width: 64, height: 64, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' }, emptySparkle: { position: 'absolute', top: 0, right: 2, width: 30, height: 30, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' }, emptyPlus: { position: 'absolute', bottom: 1, left: 2, width: 26, height: 26, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', borderWidth: 2 }, emptyTitle: { fontSize: 17, fontWeight: '700' }, emptyText: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
   expenseCard: { minHeight: 70, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }, expenseMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }, categoryIcon: { width: 42, height: 42, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' }, expenseDetails: { flex: 1, gap: 3 }, expenseTitleRow: { flexDirection: 'row', alignItems: 'center' }, expenseTitle: { fontSize: 15, fontWeight: '600', flex: 1 }, amount: { fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'right' }, meta: { fontSize: 12, lineHeight: 17 },
@@ -360,25 +418,27 @@ const categoryIcons = {
   Miscellaneous: WalletMinimal,
 } as const;
 
-const SwipeableExpenseRow = memo(function SwipeableExpenseRow({ expense, colors, onEdit, onDelete }: { expense: Expense; colors: ReturnType<typeof useAppColors>; onEdit: () => void; onDelete: () => void }) {
+const SwipeableExpenseRow = memo(function SwipeableExpenseRow({ expense, colors, onEdit, onDelete }: { expense: Expense; colors: ReturnType<typeof useAppColors>; onEdit: (expense: Expense) => void; onDelete: (expense: Expense) => void }) {
   const translateX = useRef(new Animated.Value(0)).current;
+  const handleEdit = useCallback(() => onEdit(expense), [expense, onEdit]);
+  const handleDelete = useCallback(() => onDelete(expense), [expense, onDelete]);
   const panResponder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderMove: (_, gesture) => translateX.setValue(Math.max(-120, Math.min(120, gesture.dx))),
     onPanResponderRelease: (_, gesture) => {
-      const action = gesture.dx <= -80 ? onEdit : gesture.dx >= 80 ? onDelete : null;
+      const action = gesture.dx <= -80 ? handleEdit : gesture.dx >= 80 ? handleDelete : null;
       Animated.spring(translateX, { toValue: 0, useNativeDriver: true, speed: 24, bounciness: 0 }).start();
       action?.();
     },
     onPanResponderTerminate: () => Animated.spring(translateX, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start(),
-  }), [onDelete, onEdit, translateX]);
+  }), [handleDelete, handleEdit, translateX]);
   const CategoryIcon = categoryIcons[expense.category as keyof typeof categoryIcons] ?? Receipt;
   return (
     <View style={[styles.swipeRow, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${expense.title}`} onPress={onEdit} style={[styles.swipeAction, styles.swipeEdit, { backgroundColor: colors.primary }]}><Pencil size={19} color={colors.onPrimary} strokeWidth={2.1} /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${expense.title}`} onPress={onDelete} style={[styles.swipeAction, styles.swipeDelete, { backgroundColor: colors.error }]}><Trash2 size={19} color={colors.background} strokeWidth={2.1} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${expense.title}`} onPress={handleEdit} style={[styles.swipeAction, styles.swipeEdit, { backgroundColor: colors.primary }]}><Pencil size={19} color={colors.onPrimary} strokeWidth={2.1} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${expense.title}`} onPress={handleDelete} style={[styles.swipeAction, styles.swipeDelete, { backgroundColor: colors.error }]}><Trash2 size={19} color={colors.background} strokeWidth={2.1} /></Pressable>
       <Animated.View {...panResponder.panHandlers} style={[styles.expenseCard, styles.swipeForeground, { transform: [{ translateX }], backgroundColor: colors.background }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${expense.title}`} accessibilityHint="Swipe left to reveal edit or right to reveal delete" onPress={onEdit} style={styles.expenseMain}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${expense.title}`} accessibilityHint="Swipe left to reveal edit or right to reveal delete" onPress={handleEdit} style={styles.expenseMain}>
           <View style={[styles.categoryIcon, { backgroundColor: colors.successSurface }]}><CategoryIcon size={19} color={colors.primary} strokeWidth={1.8} /></View>
           <View style={styles.expenseDetails}><View style={styles.expenseTitleRow}><Text numberOfLines={1} style={[styles.expenseTitle, { color: colors.text }]}>{expense.title}</Text></View>
             <Text style={[styles.meta, { color: colors.secondaryText }]}>{formatExpenseDate(expense.date)} · {expense.category ?? 'Miscellaneous'}</Text>
@@ -390,32 +450,35 @@ const SwipeableExpenseRow = memo(function SwipeableExpenseRow({ expense, colors,
   );
 });
 
-function PendingSmsRow({ item, colors, busy, onConfirm, onEdit, onSwipeDismiss }: {
+const PendingSmsRow = memo(function PendingSmsRow({ item, colors, busy, onConfirm, onEdit, onSwipeDismiss }: {
   item: ReviewTransaction;
   colors: ReturnType<typeof useAppColors>;
   busy: boolean;
-  onConfirm: () => void;
-  onEdit: () => void;
-  onSwipeDismiss: () => void;
+  onConfirm: (item: ReviewTransaction) => void;
+  onEdit: (item: ReviewTransaction) => void;
+  onSwipeDismiss: (item: ReviewTransaction) => void;
 }) {
   const translateX = useRef(new Animated.Value(0)).current;
+  const handleConfirm = useCallback(() => onConfirm(item), [item, onConfirm]);
+  const handleEdit = useCallback(() => onEdit(item), [item, onEdit]);
+  const handleSwipeDismiss = useCallback(() => onSwipeDismiss(item), [item, onSwipeDismiss]);
   const panResponder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => !busy && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderMove: (_, gesture) => translateX.setValue(Math.max(-120, Math.min(120, gesture.dx))),
     onPanResponderRelease: (_, gesture) => {
-      const action = gesture.dx <= -80 ? onConfirm : gesture.dx >= 80 ? onSwipeDismiss : null;
+      const action = gesture.dx <= -80 ? handleConfirm : gesture.dx >= 80 ? handleSwipeDismiss : null;
       Animated.spring(translateX, { toValue: 0, useNativeDriver: true, speed: 24, bounciness: 0 }).start();
       action?.();
     },
     onPanResponderTerminate: () => Animated.spring(translateX, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start(),
-  }), [busy, onConfirm, onSwipeDismiss, translateX]);
+  }), [busy, handleConfirm, handleSwipeDismiss, translateX]);
 
   return (
     <View style={[styles.swipeRow, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Add ${item.title} to expenses`} disabled={busy} onPress={onConfirm} style={[styles.swipeAction, styles.swipeEdit, { backgroundColor: colors.primary, opacity: busy ? 0.5 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Add ${item.title} to expenses`} disabled={busy} onPress={handleConfirm} style={[styles.swipeAction, styles.swipeEdit, { backgroundColor: colors.primary, opacity: busy ? 0.5 : 1 }]}>
         <Check size={19} color={colors.onPrimary} strokeWidth={2.4} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.title}`} disabled={busy} onPress={onSwipeDismiss} style={[styles.swipeAction, styles.swipeDelete, { backgroundColor: colors.error, opacity: busy ? 0.5 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.title}`} disabled={busy} onPress={handleSwipeDismiss} style={[styles.swipeAction, styles.swipeDelete, { backgroundColor: colors.error, opacity: busy ? 0.5 : 1 }]}>
         <Trash2 size={19} color={colors.background} strokeWidth={2.1} />
       </Pressable>
       <Animated.View {...panResponder.panHandlers} style={[styles.expenseCard, styles.swipeForeground, { transform: [{ translateX }], backgroundColor: colors.background }]}>
@@ -423,7 +486,7 @@ function PendingSmsRow({ item, colors, busy, onConfirm, onEdit, onSwipeDismiss }
           accessibilityRole="button"
           accessibilityLabel={`Review ${item.title}`}
           accessibilityHint="Opens the detected transaction details for editing"
-          onPress={onEdit}
+          onPress={handleEdit}
           style={styles.expenseMain}
         >
           <View style={[styles.categoryIcon, { backgroundColor: colors.successSurface }]}>
@@ -438,4 +501,4 @@ function PendingSmsRow({ item, colors, busy, onConfirm, onEdit, onSwipeDismiss }
       </Animated.View>
     </View>
   );
-}
+});

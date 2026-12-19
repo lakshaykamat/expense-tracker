@@ -8,11 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 
+import * as Network from 'expo-network';
 import { apiClient } from '@/lib/api/client';
 import { SessionExpiredError } from '@/lib/api/errors';
 import type { UserProfile } from '@/lib/api/types';
 import { tokenStorage } from '@/lib/auth/token-storage';
-import { clearLocalData, ensureCacheOwner } from '@/lib/storage/cache';
+import { clearLocalData, ensureCacheOwner, readCacheOwner, readCachedUserProfile, writeCachedUserProfile } from '@/lib/storage/cache';
 import { getOutboxCount } from '@/lib/storage/outbox';
 import { getSmsReviewCount } from '@/features/detection/store';
 import { setDailySummaryEnabled } from '@/features/detection/nativeCapture';
@@ -33,6 +34,13 @@ interface AuthContextValue {
   retryRestore(): Promise<void>;
 }
 
+async function readOfflineUser(): Promise<UserProfile | null> {
+  const profile = await readCachedUserProfile();
+  if (profile) return profile;
+  const id = await readCacheOwner();
+  return id ? { id, email: '' } : null;
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -50,17 +58,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const network = await Network.getNetworkStateAsync();
+      if (!network.isConnected || network.isInternetReachable === false) {
+        const cachedUser = await readOfflineUser();
+        if (!cachedUser) {
+          setState({ status: 'restore-error', message: 'Connect to the internet once to restore this account on this device.' });
+          return;
+        }
+        await ensureCacheOwner(cachedUser.id);
+        setState({ status: 'signed-in', user: cachedUser });
+        return;
+      }
+
       const user = await apiClient.getProfile();
       await ensureCacheOwner(user.id);
+      await writeCachedUserProfile(user);
       setState({ status: 'signed-in', user });
     } catch (error) {
       if (error instanceof SessionExpiredError) {
         setState({ status: 'signed-out' });
       } else {
-        setState({
-          status: 'restore-error',
-          message: error instanceof Error ? error.message : 'Unable to restore your session.',
-        });
+        const cachedUser = await readOfflineUser().catch(() => null);
+        if (cachedUser) {
+          try {
+            await ensureCacheOwner(cachedUser.id);
+            setState({ status: 'signed-in', user: cachedUser });
+          } catch (restoreError) {
+            setState({
+              status: 'restore-error',
+              message: restoreError instanceof Error ? restoreError.message : 'Unable to restore your session.',
+            });
+          }
+        } else {
+          setState({
+            status: 'restore-error',
+            message: error instanceof Error ? error.message : 'Unable to restore your session.',
+          });
+        }
       }
     }
   }, []);
@@ -76,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await apiClient.login({ email, password });
     await ensureCacheOwner(response.user.id);
     await apiClient.saveTokens(response);
+    await writeCachedUserProfile(response.user);
     setState({ status: 'signed-in', user: response.user });
   }, []);
 
@@ -83,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await apiClient.register({ email, password });
     await ensureCacheOwner(response.user.id);
     await apiClient.saveTokens(response);
+    await writeCachedUserProfile(response.user);
     setState({ status: 'signed-in', user: response.user });
   }, []);
 

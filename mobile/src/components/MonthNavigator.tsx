@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { formatMonth } from '@/lib/format';
 import { useAppColors } from '@/theme/useAppColors';

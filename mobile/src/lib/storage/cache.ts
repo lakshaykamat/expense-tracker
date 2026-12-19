@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import type { UserProfile } from '@/lib/api/types';
 
 const databasePromise = SQLite.openDatabaseAsync('expense-tracker.db');
 let initializationPromise: Promise<void> | null = null;
@@ -42,17 +43,28 @@ export async function getDatabase() {
 }
 
 export async function readCache<T>(key: string): Promise<T | null> {
+  const entry = await readCacheEntry<T>(key);
+  return entry?.value ?? null;
+}
+
+export async function readCacheEntry<T>(key: string): Promise<{ value: T } | null> {
   const db = await getDatabase();
   const row = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM cache WHERE cache_key = ?', key,
   );
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as T;
+    return { value: JSON.parse(row.value) as T };
   } catch {
     await db.runAsync('DELETE FROM cache WHERE cache_key = ?', key);
     return null;
   }
+}
+
+export async function listCacheKeys(): Promise<string[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ cache_key: string }>('SELECT cache_key FROM cache');
+  return rows.map((row) => row.cache_key);
 }
 
 export async function writeCache(key: string, value: unknown): Promise<void> {
@@ -66,6 +78,33 @@ export async function writeCache(key: string, value: unknown): Promise<void> {
 export async function deleteCache(key: string): Promise<void> {
   const db = await getDatabase();
   await db.runAsync('DELETE FROM cache WHERE cache_key = ?', key);
+}
+
+export async function writeCachedUserProfile(profile: UserProfile): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    "INSERT OR REPLACE INTO local_metadata (metadata_key, value) VALUES ('user_profile', ?)",
+    JSON.stringify(profile),
+  );
+}
+
+export async function readCachedUserProfile(): Promise<UserProfile | null> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM local_metadata WHERE metadata_key = 'user_profile'");
+  if (!row) return null;
+  try {
+    const profile = JSON.parse(row.value) as UserProfile;
+    return typeof profile.id === 'string' && typeof profile.email === 'string' ? profile : null;
+  } catch {
+    await db.runAsync("DELETE FROM local_metadata WHERE metadata_key = 'user_profile'");
+    return null;
+  }
+}
+
+export async function readCacheOwner(): Promise<string | null> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM local_metadata WHERE metadata_key = 'owner'");
+  return row?.value ?? null;
 }
 
 export async function ensureCacheOwner(userId: string): Promise<void> {
@@ -87,6 +126,7 @@ export async function ensureCacheOwner(userId: string): Promise<void> {
       }
     }
     await db.execAsync('DELETE FROM cache; DELETE FROM outbox;');
+    await db.runAsync("DELETE FROM local_metadata WHERE metadata_key = 'user_profile'");
     if (smsQueueExists) {
       await db.execAsync('DELETE FROM sms_review_queue; DELETE FROM sms_fingerprints; DELETE FROM sms_ignored_senders;');
     }

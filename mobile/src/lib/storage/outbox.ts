@@ -4,29 +4,66 @@ export type OutboxMutation =
   | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'create'; localId: string; payload: Record<string, unknown>; createdAt: number }
   | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'update'; targetId: string; payload: Record<string, unknown>; createdAt: number }
   | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'delete'; targetId: string; month: string; createdAt: number }
-  | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'budget-save'; month: string; budgetId?: string; payload: Record<string, unknown>; createdAt: number };
+  | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'budget-save'; month: string; budgetId?: string; payload: Record<string, unknown>; createdAt: number }
+  | { id: number; retryAttempts: number; nextAttemptAt: number; kind: 'budget-delete'; month: string; budgetId?: string; createdAt: number };
 
 type NewOutboxMutation =
   | { kind: 'create'; localId: string; payload: Record<string, unknown>; createdAt: number }
   | { kind: 'update'; targetId: string; payload: Record<string, unknown>; createdAt: number }
   | { kind: 'delete'; targetId: string; month: string; createdAt: number }
-  | { kind: 'budget-save'; month: string; budgetId?: string; payload: Record<string, unknown>; createdAt: number };
+  | { kind: 'budget-save'; month: string; budgetId?: string; payload: Record<string, unknown>; createdAt: number }
+  | { kind: 'budget-delete'; month: string; budgetId?: string; createdAt: number };
 
 export async function enqueueMutation(mutation: NewOutboxMutation): Promise<void> {
   const db = await getDatabase();
-  if (mutation.kind === 'budget-save') {
+  let nextMutation = mutation;
+  if (nextMutation.kind === 'budget-save') {
+    const month = nextMutation.month;
+    const deletes = await db.getAllAsync<{ id: number; payload: string }>("SELECT id, payload FROM outbox WHERE kind = 'budget-delete' ORDER BY id DESC");
+    const pendingDelete = deletes.find((row) => {
+      try { return (JSON.parse(row.payload) as { month?: string }).month === month; }
+      catch { return false; }
+    });
+    if (pendingDelete) {
+      const prior = JSON.parse(pendingDelete.payload) as { budgetId?: string };
+      await db.runAsync('DELETE FROM outbox WHERE id = ?', pendingDelete.id);
+      nextMutation = { ...nextMutation, budgetId: nextMutation.budgetId ?? prior.budgetId };
+    }
+  }
+  if (nextMutation.kind === 'budget-save') {
+    const month = nextMutation.month;
     const rows = await db.getAllAsync<{ id: number; payload: string }>("SELECT id, payload FROM outbox WHERE kind = 'budget-save' ORDER BY id DESC");
     const pending = rows.find((row) => {
-      try { return (JSON.parse(row.payload) as { month?: string }).month === mutation.month; }
+      try { return (JSON.parse(row.payload) as { month?: string }).month === month; }
       catch { return false; }
     });
     if (pending) {
       const prior = JSON.parse(pending.payload) as Record<string, unknown>;
-      await db.runAsync('UPDATE outbox SET payload = ?, created_at = ?, retry_attempts = 0, next_attempt_at = 0 WHERE id = ?', JSON.stringify({ ...prior, ...mutation, ...(prior.budgetId ? { budgetId: prior.budgetId } : {}) }), mutation.createdAt, pending.id);
+      await db.runAsync('UPDATE outbox SET payload = ?, created_at = ?, retry_attempts = 0, next_attempt_at = 0 WHERE id = ?', JSON.stringify({ ...prior, ...nextMutation, ...(prior.budgetId ? { budgetId: prior.budgetId } : {}) }), nextMutation.createdAt, pending.id);
       return;
     }
   }
-  await db.runAsync('INSERT INTO outbox (kind, payload, created_at) VALUES (?, ?, ?)', mutation.kind, JSON.stringify(mutation), mutation.createdAt);
+  if (nextMutation.kind === 'budget-delete') {
+    const month = nextMutation.month;
+    const rows = await db.getAllAsync<{ id: number; payload: string }>("SELECT id, payload FROM outbox WHERE kind = 'budget-save' ORDER BY id DESC");
+    const pendingSave = rows.find((row) => {
+      try { return (JSON.parse(row.payload) as { month?: string }).month === month; }
+      catch { return false; }
+    });
+    if (pendingSave) {
+      const prior = JSON.parse(pendingSave.payload) as { budgetId?: string };
+      await db.runAsync('DELETE FROM outbox WHERE id = ?', pendingSave.id);
+      if (!nextMutation.budgetId && !prior.budgetId) return;
+      nextMutation = { ...nextMutation, budgetId: nextMutation.budgetId ?? prior.budgetId };
+    }
+    const pendingDeletes = await db.getAllAsync<{ id: number; payload: string }>("SELECT id, payload FROM outbox WHERE kind = 'budget-delete'");
+    if (pendingDeletes.some((row) => {
+      try { return (JSON.parse(row.payload) as { month?: string }).month === month; }
+      catch { return false; }
+    })) return;
+    if (!nextMutation.budgetId) return;
+  }
+  await db.runAsync('INSERT INTO outbox (kind, payload, created_at) VALUES (?, ?, ?)', nextMutation.kind, JSON.stringify(nextMutation), nextMutation.createdAt);
 }
 
 export async function listOutbox(): Promise<OutboxMutation[]> {

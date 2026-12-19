@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 
 import { AppButton } from '@/components/AppButton';
 import { EXPENSE_CATEGORIES } from '@/features/expenses/types';
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
   amountHeading: { fontSize: 22, fontWeight: '700' },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600' },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: radii.control, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radii.control, paddingHorizontal: 12, fontSize: 16, fontFamily: 'Inter' },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   category: { minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderRadius: radii.full },
   actions: { flexDirection: 'row', justifyContent: 'space-between', minHeight: 44, alignItems: 'center' },

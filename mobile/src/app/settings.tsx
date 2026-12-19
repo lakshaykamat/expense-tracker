@@ -1,22 +1,22 @@
 import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, AppState, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { ChevronRight, Download, Trash2, Upload } from 'lucide-react-native';
+import { ChevronRight, Download, Upload } from 'lucide-react-native';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import { useAuth } from '@/features/auth/AuthContext';
-import { clearSmsDetectionData, isSmsCapturePaused, setSmsCapturePaused, syncNativeSmsCandidates, syncNativeSmsSettings } from '@/features/detection/store';
+import { isSmsCapturePaused, setSmsCapturePaused, syncNativeSmsCandidates, syncNativeSmsSettings } from '@/features/detection/store';
 import { useExpenseActions } from '@/features/expenses/hooks';
 import { parseExpensesCsv } from '@/features/expenses/csv';
 import { isDailySummaryEnabled, isDailySummarySupported, isNativeSmsCaptureAvailable, setDailySummaryEnabled } from '@/features/detection/nativeCapture';
 import { getErrorMessage } from '@/lib/api/errors';
 import { apiClient } from '@/lib/api/client';
-import { clearLocalData } from '@/lib/storage/cache';
 import { useAppColors } from '@/theme/useAppColors';
 import { radii } from '@/theme/radii';
 
@@ -147,38 +147,6 @@ export default function SettingsScreen() {
     }
   }
 
-  function clearDeviceData() {
-    Alert.alert(
-      'Clear local data?',
-      'This removes cached data, pending offline changes, and SMS review data from this device. Data already synced to your account will remain available.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear local data',
-          style: 'destructive',
-          onPress: () => {
-            setUpdating(true);
-            setError('');
-            void (async () => {
-              try {
-                await setSmsCapturePaused(true);
-                await setDailySummaryEnabled(false);
-                setDailySummaryEnabledState(false);
-                await clearLocalData();
-                await clearSmsDetectionData();
-                await refresh();
-              } catch (reason) {
-                setError(getErrorMessage(reason));
-              } finally {
-                setUpdating(false);
-              }
-            })();
-          },
-        },
-      ],
-    );
-  }
-
   async function exportData() {
     setDataBusy(true);
     setDataError('');
@@ -293,16 +261,6 @@ export default function SettingsScreen() {
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-        <Pressable
-          accessibilityRole="button"
-          disabled={loading || updating}
-          onPress={clearDeviceData}
-          style={({ pressed }) => [styles.clearRow, pressed && styles.pressed, (loading || updating) && styles.disabled]}
-        >
-          <Text style={[styles.clearText, { color: colors.error }]}>Clear local data</Text>
-          <Trash2 size={17} color={colors.error} strokeWidth={1.8} />
-        </Pressable>
-
         {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
       </ScrollView>
     </SafeAreaView>
@@ -323,8 +281,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   detail: { fontSize: 12, lineHeight: 17 },
   divider: { height: StyleSheet.hairlineWidth },
-  clearRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  clearText: { fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.68 },
   disabled: { opacity: 0.55 },
   error: { fontSize: 14, lineHeight: 20 },

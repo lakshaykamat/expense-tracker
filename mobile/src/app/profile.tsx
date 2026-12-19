@@ -1,6 +1,7 @@
 import { Link, Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, LogOut, Settings2, UserRound } from 'lucide-react-native';
 
@@ -35,7 +36,7 @@ export default function ProfileScreen() {
 
   const menuItems = [
     { label: 'Personal details', detail: state.user.email, icon: UserRound, href: null },
-    { label: 'Settings', detail: 'SMS detection and local data', icon: Settings2, href: '/settings' as const },
+    { label: 'Settings', detail: 'SMS detection and notifications', icon: Settings2, href: '/settings' as const },
   ];
 
   return (

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 
 import { useAppColors } from '@/theme/useAppColors';
 import { radii } from '@/theme/radii';
@@ -51,6 +52,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
+    fontFamily: 'Inter',
   },
   error: { fontSize: 13, lineHeight: 18 },
 });

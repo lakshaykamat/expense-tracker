@@ -1,6 +1,7 @@
-import { Redirect, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, LayoutChangeEvent, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import Svg, { G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AnimatedProgressBar } from '@/components/AnimatedProgressBar';
@@ -24,11 +25,9 @@ export default function AnalysisScreen() {
   const [month, setMonth] = useState(currentUtcMonth);
   const accountId = state.status === 'signed-in' ? state.user.id : null;
   const analysisQuery = useAnalysis(accountId, month);
-  const { data: analysisResult, error: queryError, isLoading: loading, isOffline: offline, mutate: refreshAnalysis } = analysisQuery;
+  const { data: analysisResult, error: queryError, isLoading: loading } = analysisQuery;
   const data = analysisResult?.value;
   const error = queryError ? getErrorMessage(queryError) : '';
-  useFocusEffect(useCallback(() => { void refreshAnalysis(); }, [refreshAnalysis]));
-
   if (state.status === 'loading') return <LoadingScreen />;
   if (state.status === 'signed-out') return <Redirect href="/sign-in" />;
   if (state.status === 'restore-error') return <Redirect href="/" />;
@@ -42,12 +41,9 @@ export default function AnalysisScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.text }]}>Insights</Text>
         <MonthNavigator month={month} onChange={setMonth} />
-        {offline ? <Text style={[styles.offline, { color: colors.secondaryText }]}>Offline · showing saved analysis</Text> : null}
         {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
         {loading ? (
-          <View accessibilityRole="progressbar" accessibilityLabel="Loading analysis">
-            <SkeletonBlock style={{ width: '100%', height: 360, borderRadius: radii.card }} />
-          </View>
+          <InsightsSkeleton colors={colors} />
         ) : data ? (
           <>
             <View style={[styles.overview, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -120,6 +116,64 @@ export default function AnalysisScreen() {
   );
 }
 
+function InsightsSkeleton({ colors }: { colors: AppColors }) {
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel="Loading insights" style={styles.skeletonSections}>
+      <View style={[styles.overview, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.overviewHeader}>
+          <View style={styles.skeletonStack}>
+            <SkeletonBlock style={{ width: 105, height: 12, borderRadius: radii.full }} />
+            <SkeletonBlock style={{ width: 145, height: 30, borderRadius: radii.subtle }} />
+          </View>
+          <View style={[styles.skeletonStack, styles.skeletonAlignRight]}>
+            <SkeletonBlock style={{ width: 52, height: 22, borderRadius: radii.full }} />
+            <SkeletonBlock style={{ width: 69, height: 12, borderRadius: radii.full }} />
+          </View>
+        </View>
+        <SkeletonBlock style={{ width: '100%', height: 8, borderRadius: radii.full }} />
+        <View style={[styles.metrics, { borderTopColor: colors.border }]}>
+          <View style={styles.skeletonMetric}>
+            <SkeletonBlock style={{ width: '74%', height: 18, borderRadius: radii.full }} />
+            <SkeletonBlock style={{ width: '54%', height: 12, borderRadius: radii.full }} />
+          </View>
+          <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+          <View style={styles.skeletonMetric}>
+            <SkeletonBlock style={{ width: '82%', height: 18, borderRadius: radii.full }} />
+            <SkeletonBlock style={{ width: '66%', height: 12, borderRadius: radii.full }} />
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <SkeletonBlock style={{ width: 156, height: 17, borderRadius: radii.full }} />
+        <View style={styles.legend}>
+          <SkeletonBlock style={{ width: 104, height: 12, borderRadius: radii.full }} />
+          <SkeletonBlock style={{ width: 83, height: 12, borderRadius: radii.full }} />
+        </View>
+        <SkeletonBlock style={{ width: '100%', height: 210, borderRadius: radii.control }} />
+      </View>
+
+      <InsightsListSkeleton colors={colors} rows={4} />
+      <InsightsListSkeleton colors={colors} rows={4} />
+      <InsightsListSkeleton colors={colors} rows={3} />
+    </View>
+  );
+}
+
+function InsightsListSkeleton({ colors, rows }: { colors: AppColors; rows: number }) {
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <SkeletonBlock style={{ width: 126, height: 17, borderRadius: radii.full }} />
+      {Array.from({ length: rows }, (_, index) => (
+        <View key={index} style={styles.skeletonListRow}>
+          <SkeletonBlock style={{ width: `${48 + (index % 3) * 9}%`, height: 14, borderRadius: radii.full }} />
+          <SkeletonBlock style={{ width: 64, height: 14, borderRadius: radii.full }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function MetricTile({ label, value, colors }: { label: string; value: string; colors: AppColors }) {
   return (
     <View style={styles.metric}>
@@ -173,7 +227,7 @@ function CumulativeSpendingChart({ dailySpending, month, totalBudget, colors }: 
     lineProgress.setValue(0);
     const animation = Animated.timing(lineProgress, {
       toValue: 1,
-      duration: 700,
+      duration: 300,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });
@@ -209,7 +263,7 @@ function CumulativeSpendingChart({ dailySpending, month, totalBudget, colors }: 
             })}
             {totalBudget > 0 ? <Line x1={plotLeft} x2={width - plotRight} y1={y(totalBudget)} y2={y(totalBudget)} stroke={colors.secondaryText} strokeDasharray="7 5" strokeWidth={2} /> : null}
             {points.length > 1 ? <AnimatedSvgPath d={path} fill="none" stroke={colors.primary} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pathLength} strokeDashoffset={lineDashOffset} /> : null}
-            {tickDays.map((day) => <SvgText key={day} x={x(day)} y={chartHeight - 7} fill={colors.secondaryText} fontSize={10} textAnchor="middle">{day}</SvgText>)}
+            {tickDays.map((day) => <SvgText key={day} x={x(day)} y={chartHeight - 7} fill={colors.secondaryText} fontFamily="Inter" fontSize={10} textAnchor="middle">{day}</SvgText>)}
           </Svg>
         ) : null}
       </View>
@@ -244,7 +298,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20, paddingTop: 12, paddingBottom: 36, gap: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
   pageTitle: { fontSize: 27, lineHeight: 34, fontWeight: '700', letterSpacing: -0.5 },
-  offline: { fontSize: 13 },
+  skeletonSections: { gap: 16 },
+  skeletonStack: { flex: 1, gap: 7 },
+  skeletonAlignRight: { flex: 0, alignItems: 'flex-end' },
+  skeletonMetric: { flex: 1, gap: 6 },
+  skeletonListRow: { minHeight: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   overview: { padding: 18, borderRadius: radii.card, borderWidth: 1, gap: 14 },
   overviewHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   spendingSummary: { flex: 1, gap: 3 },

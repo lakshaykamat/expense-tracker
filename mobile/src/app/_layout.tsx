@@ -2,18 +2,21 @@ import { Stack, useSegments } from 'expo-router';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, DeviceEventEmitter, StatusBar, useColorScheme } from 'react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import * as Network from 'expo-network';
 import { SWRConfig } from 'swr';
 import { useSWRConfig } from 'swr';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { BottomNavigation } from '@/components/BottomNavigation';
-import { syncOutbox } from '@/features/expenses/api';
+import { refreshCachedData, syncOutbox } from '@/features/expenses/api';
+import { useExpenses } from '@/features/expenses/hooks';
+import { hydrateSWRFromSQLite } from '@/features/expenses/query-cache';
+import { clearMonthlySpendingWidget, updateMonthlySpendingWidget } from '@/features/widgets/monthly-spending';
 import { getNextOutboxRetryAt } from '@/lib/storage/outbox';
+import { currentUtcMonth } from '@/lib/format';
 import { darkColors, lightColors } from '@/theme/colors';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { isUserQuery } from '@/features/expenses/queryKeys';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -25,6 +28,7 @@ export default function RootLayout() {
         <AuthProvider>
           <SyncCoordinator />
           <SWRRefreshCoordinator />
+          <MonthlySpendingWidgetCoordinator />
           <StatusBar barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'} />
           <AppNavigation backgroundColor={colors.background} />
         </AuthProvider>
@@ -40,8 +44,8 @@ function SWRRefreshCoordinator() {
 
   useEffect(() => {
     if (!userId) return;
-    const subscription = DeviceEventEmitter.addListener('outbox-synced', () => {
-      void mutate((key) => isUserQuery(key, userId));
+    const subscription = DeviceEventEmitter.addListener('local-cache-updated', () => {
+      void hydrateSWRFromSQLite(mutate, userId);
     });
     return () => subscription.remove();
   }, [mutate, userId]);
@@ -49,33 +53,36 @@ function SWRRefreshCoordinator() {
   return null;
 }
 
-let networkIsAvailable = true;
+function MonthlySpendingWidgetCoordinator() {
+  const { state } = useAuth();
+  const userId = state.status === 'signed-in' ? state.user.id : null;
+  const [month, setMonth] = useState(currentUtcMonth);
+  const { data } = useExpenses(userId, month);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (appState) => {
+      if (appState === 'active') setMonth(currentUtcMonth());
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (state.status === 'signed-out' || state.status === 'restore-error') {
+      clearMonthlySpendingWidget();
+      return;
+    }
+    if (userId && data?.value) updateMonthlySpendingWidget(data.value, month);
+  }, [data, month, state.status, userId]);
+
+  return null;
+}
+
 const swrCache = new Map();
 const nativeSWRConfig = {
   provider: () => swrCache,
+  revalidateOnFocus: false,
+  revalidateOnReconnect: false,
   isVisible: () => AppState.currentState === 'active',
-  isOnline: () => networkIsAvailable,
-  initFocus: (revalidate: () => void) => {
-    const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active') revalidate();
-    });
-    return () => subscription.remove();
-  },
-  initReconnect: (revalidate: () => void) => {
-    let wasOnline = networkIsAvailable;
-    let receivedNetworkEvent = false;
-    const subscription = Network.addNetworkStateListener((state) => {
-      receivedNetworkEvent = true;
-      const isOnline = Boolean(state.isConnected && state.isInternetReachable !== false);
-      networkIsAvailable = isOnline;
-      if (!wasOnline && isOnline) revalidate();
-      wasOnline = isOnline;
-    });
-    void Network.getNetworkStateAsync().then((state) => {
-      if (!receivedNetworkEvent) networkIsAvailable = Boolean(state.isConnected && state.isInternetReachable !== false);
-    }).catch(() => undefined);
-    return () => subscription.remove();
-  },
 };
 
 function AppNavigation({ backgroundColor }: { backgroundColor: string }) {
@@ -92,8 +99,8 @@ function AppNavigation({ backgroundColor }: { backgroundColor: string }) {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor },
-          animation: reducedMotion ? 'none' : 'fade_from_bottom',
-          animationDuration: 200,
+          animation: reducedMotion ? 'none' : 'fade',
+          animationDuration: 120,
         }}
       />
       {showTabs ? <BottomNavigation /> : null}
@@ -108,34 +115,51 @@ function SyncCoordinator() {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let active = true;
 
-    const syncAndSchedule = async () => {
+    const syncAndSchedule = async (forceCacheRefresh = false) => {
+      let online = false;
       try {
-        await syncOutbox();
-        DeviceEventEmitter.emit('outbox-synced');
+        const network = await Network.getNetworkStateAsync();
+        online = Boolean(network.isConnected && network.isInternetReachable !== false);
       } catch {
-        // The persisted outbox remains available for the next retry.
+        // Network state can be checked again when the app resumes.
+      }
+      if (online) {
+        try {
+          await syncOutbox();
+        } catch {
+          // The persisted outbox remains available for the next retry.
+        }
+        try {
+          await refreshCachedData(forceCacheRefresh);
+        } catch {
+          // A later app-resume or reconnect event retries the quiet refresh.
+        }
+        DeviceEventEmitter.emit('local-cache-updated');
       }
       if (!active) return;
       if (retryTimer) clearTimeout(retryTimer);
       try {
         const nextRetryAt = await getNextOutboxRetryAt();
         if (!active || nextRetryAt === null) return;
-        retryTimer = setTimeout(() => { void syncAndSchedule(); }, Math.max(0, nextRetryAt - Date.now()));
+        retryTimer = setTimeout(() => { void syncAndSchedule(true); }, Math.max(0, nextRetryAt - Date.now()));
       } catch {
         // Network and app-resume events still provide retry opportunities if scheduling fails.
       }
     };
 
+    let wasOnline = false;
     const networkSubscription = Network.addNetworkStateListener((network) => {
       if (network.isConnected && network.isInternetReachable !== false) {
-        void syncAndSchedule();
+        void syncAndSchedule(!wasOnline);
       }
+      wasOnline = Boolean(network.isConnected && network.isInternetReachable !== false);
     });
     const appStateSubscription = AppState.addEventListener('change', (appState) => {
       if (appState === 'active') void syncAndSchedule();
     });
     void Network.getNetworkStateAsync().then((network) => {
-      if (network.isConnected && network.isInternetReachable !== false) void syncAndSchedule();
+      wasOnline = Boolean(network.isConnected && network.isInternetReachable !== false);
+      if (wasOnline) void syncAndSchedule();
     }).catch(() => undefined);
     return () => {
       active = false;
