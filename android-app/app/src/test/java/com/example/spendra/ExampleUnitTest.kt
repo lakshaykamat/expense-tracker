@@ -6,6 +6,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrackerLogicTest {
+    @Test fun parsesKotakSentUpiMessages() {
+        val samples = listOf(
+            "Sent Rs.700.00 from Kotak Bank A/c X3608 to MONIKA KUMARI on 17-12-26. UPI Ref 037286208506. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud" to
+                com.example.spendra.detection.Debit("MONIKA KUMARI", 700.0, "2026-12-17"),
+            "Sent Rs.35.00 from Kotak Bank A/c X3608 to Aman  Kumar on 10-12-26. UPI Ref 377028992112. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud" to
+                com.example.spendra.detection.Debit("Aman Kumar", 35.0, "2026-12-10"),
+            "Sent Rs.316.50 from Kotak Bank A/c X3608 to Innovative Retail Co on 11-12-26. UPI Ref 813095060155. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud" to
+                com.example.spendra.detection.Debit("Innovative Retail Co", 316.5, "2026-12-11")
+        )
+        samples.forEach { (message, expected) ->
+            assertEquals(expected, SmsParser.parse(message, 1769904000000L))
+        }
+    }
     @Test fun expensesKeepSameOrderForLocalAndServerDates() {
         val older = Expense("a", date = "2026-02-01T00:00:00.000Z", createdAt = "2026-02-01T10:00:00.100Z")
         val newer = Expense("b", date = "2026-02-01", createdAt = "2026-02-01T10:00:00.120Z")

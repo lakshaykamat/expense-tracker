@@ -38,13 +38,7 @@ The profile API exposes read-only account information. No profile update endpoin
 
 ## SMS detection
 
-Debug builds include SMS detection by default. Release builds exclude SMS permission unless explicitly enabled. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
-
-For an eligible, approved distribution or controlled device testing, enable the optional manifest with
-
-```powershell
-.\gradlew.bat :app:assembleDebug -PspendraSmsEnabled=true
-```
+Debug and release builds include SMS detection and its manifest permission. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
 
 The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, deduplicates locally and opens a review queue. Only approved expense fields are sent to the API. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
 

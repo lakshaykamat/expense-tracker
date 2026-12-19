@@ -5,9 +5,6 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 val apiUrl = providers.gradleProperty("spendraApiUrl").orElse("https://busty-expense-tracker-api.vercel.app/").get().trimEnd('/') + "/"
-val smsEnabled = providers.gradleProperty("spendraSmsEnabled").orNull?.toBoolean()
-val debugSmsEnabled = smsEnabled ?: true
-val releaseSmsEnabled = smsEnabled ?: false
 android {
     namespace = "com.example.spendra"
     compileSdk { version = release(37) }
@@ -24,10 +21,10 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders["cleartext"] = "true"
-            buildConfigField("boolean", "SMS_ENABLED", debugSmsEnabled.toString())
+            buildConfigField("boolean", "SMS_ENABLED", "true")
         }
         release {
-            buildConfigField("boolean", "SMS_ENABLED", releaseSmsEnabled.toString())
+            buildConfigField("boolean", "SMS_ENABLED", "true")
         }
     }
     compileOptions {
@@ -36,8 +33,8 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets {
-        if (debugSmsEnabled) getByName("debug").manifest.srcFile("src/sms/AndroidManifest.xml")
-        if (releaseSmsEnabled) getByName("release").manifest.srcFile("src/sms/AndroidManifest.xml")
+        getByName("debug").manifest.srcFile("src/sms/AndroidManifest.xml")
+        getByName("release").manifest.srcFile("src/sms/AndroidManifest.xml")
     }
 }
 kotlin {
@@ -77,4 +74,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { doFirst { require(apiUrl.startsWith("https://")) { "Set spendraApiUrl to an HTTPS URL for release builds" } } }
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val releaseApiUrl = apiUrl
+    doFirst { require(releaseApiUrl.startsWith("https://")) { "Set spendraApiUrl to an HTTPS URL for release builds" } }
+}
