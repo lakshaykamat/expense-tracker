@@ -1,0 +1,260 @@
+package com.example.spendra.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.content.Intent
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.spendra.notifications.DailySpendingReminder
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.spendra.BuildConfig
+import com.example.spendra.data.*
+
+@Composable fun SettingsScreen(vm: TrackerViewModel, data: ScreenData, user: Profile, review: () -> Unit, dataTools: () -> Unit) {
+    val context = LocalContext.current
+    val enabled by vm.smsEnabled.collectAsStateWithLifecycle()
+    var smsDialog by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
+
+    var logout by remember { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) vm.error.value = "Detection is enabled. Review transactions in Spendra even with notifications off."
+    }
+    fun enableDetection() {
+        vm.configureSms(true)
+        smsDialog = false
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            enableDetection()
+        } else vm.error.value = "SMS permission was denied. Manual entry remains available."
+    }
+    var accountDetails by remember { mutableStateOf(false) }
+    var syncDetails by remember { mutableStateOf(false) }
+    Page {
+        PageHeader("Settings")
+        SettingsSection("Account") {
+            SettingsItem(
+                icon = Icons.Default.Person,
+                title = "Personal details",
+                subtitle = data.profile?.email ?: user.email,
+                onClick = { accountDetails = true }
+            )
+        }
+        SettingsSection("Preferences") {
+            DailyReminderSetting()
+        }
+        SettingsSection("Data") {
+            SettingsItem(
+                icon = Icons.Default.Sync,
+                title = "Synchronization",
+                subtitle = if (data.pending.isEmpty()) "No pending changes" else "${data.pending.size} pending changes",
+                onClick = { syncDetails = true }
+            )
+            SettingsDivider()
+            SettingsItem(
+                icon = Icons.Default.ImportExport,
+                title = "CSV import / export",
+                subtitle = "Manage your data files",
+                onClick = dataTools
+            )
+        }
+        SettingsSection("Transaction detection") {
+            val toggleDetection = {
+                if (enabled) vm.configureSms(false)
+                else if (BuildConfig.SMS_ENABLED) smsDialog = true
+                else vm.error.value = "SMS access is unavailable in this build."
+                Unit
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .toggleable(value = enabled, onValueChange = { toggleDetection() })
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingsIcon(Icons.Default.Message)
+                Column(Modifier.weight(1f)) {
+                    Text("SMS detection", style = MaterialTheme.typography.titleSmall)
+                    MutedText(if (enabled) "On" else "Off")
+                }
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+            SettingsDivider()
+            SettingsItem(
+                icon = Icons.Default.NotificationsNone,
+                title = "Review transactions",
+                subtitle = "${data.candidates.size} pending review",
+                onClick = review
+            )
+        }
+        OutlinedButton(
+            onClick = { logout = true },
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.small,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Sign out")
+        }
+    }
+    if (accountDetails) AlertDialog(onDismissRequest = { accountDetails = false }, title = { Text("Personal details") },
+        text = { Column {
+            Text(data.profile?.email ?: user.email)
+            data.profile?.createdAt?.let { Text("Joined ${it.take(10)}") }
+            data.profile?.lastLoginAt?.let { Text("Last sign in ${it.take(10)}") }
+        } }, confirmButton = { TextButton(onClick = { accountDetails = false }) { Text("Close") } })
+    if (syncDetails) AlertDialog(onDismissRequest = { syncDetails = false }, title = { Text("Synchronization") },
+        text = { Column {
+            Text(if (data.pending.isEmpty()) "No pending changes" else "${data.pending.size} pending changes")
+            data.pending.filter { it.error != null }.forEach { Notice("${it.kind} · ${it.error}") }
+        } }, confirmButton = { TextButton(onClick = {
+            vm.action { vm.repo.retry(); vm.repo.sync(); vm.repo.loadMonth(vm.month.value) }; syncDetails = false
+        }) { Text("Retry sync") } }, dismissButton = {
+            if (data.pending.isNotEmpty()) TextButton(onClick = { syncDetails = false; discard = true }) { Text("Discard pending") }
+            else TextButton(onClick = { syncDetails = false }) { Text("Close") }
+        })
+
+    if (smsDialog) AlertDialog(onDismissRequest = { smsDialog = false }, title = { Text("Enable SMS detection") }, text = {
+        Text("Spendra checks incoming SMS on this device for debit alerts. Message text and sender IDs are never uploaded. You can pause detection anytime.")
+    }, confirmButton = { TextButton(onClick = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
+            enableDetection()
+        } else {
+            permissions.launch(Manifest.permission.RECEIVE_SMS)
+        }
+    }) { Text("Allow detection") } }, dismissButton = { TextButton(onClick = { smsDialog = false }) { Text("Cancel") } })
+    if (discard) Confirm("Discard pending changes?", "Local unsynced changes will be removed. This cannot undo changes already sent to the server.", { discard = false }) {
+        vm.action { vm.repo.discard(); discard = false; vm.repo.loadMonth(vm.month.value) }
+    }
+    if (logout) Confirm("Sign out?", "Pending changes stay on this device for this account until you sign in again.", { logout = false }) {
+        vm.action { vm.repo.logout(); logout = false }
+    }
+
+}
+
+@Composable private fun DailyReminderSetting() {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var enabled by remember { mutableStateOf(DailySpendingReminder.enabled(context) && DailySpendingReminder.canNotify(context)) }
+    var showSettings by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && DailySpendingReminder.canNotify(context)) {
+            DailySpendingReminder.setEnabled(context, true)
+            enabled = true
+        } else showSettings = true
+    }
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                enabled = DailySpendingReminder.enabled(context) && DailySpendingReminder.canNotify(context)
+                if (!enabled && DailySpendingReminder.enabled(context)) DailySpendingReminder.setEnabled(context, false)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(value = enabled, onValueChange = { value ->
+        if (!value) {
+            DailySpendingReminder.setEnabled(context, false)
+            enabled = false
+        } else if (DailySpendingReminder.canNotify(context)) {
+            DailySpendingReminder.setEnabled(context, true)
+            enabled = true
+        } else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else showSettings = true
+    }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingsIcon(Icons.Default.Notifications)
+        Column(Modifier.weight(1f)) {
+            Text("Daily spending reminder", style = MaterialTheme.typography.titleSmall)
+            MutedText(if (enabled) "On · Around 10 PM" else "Off")
+        }
+        Switch(checked = enabled, onCheckedChange = null)
+    }
+    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false },
+        title = { Text("Allow notifications") },
+        text = { Text("Enable notifications in Android settings to receive your daily spending reminder.") },
+        confirmButton = { TextButton(onClick = {
+            showSettings = false
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }) { Text("Open settings") } },
+        dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } })
+}
+
+@Composable private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+        content()
+    }
+}
+
+@Composable private fun SettingsIcon(icon: ImageVector) {
+    Icon(
+        icon, contentDescription = null, modifier = Modifier.size(22.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.width(16.dp))
+}
+
+@Composable internal fun SettingsDivider() {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .3f))
+}
+
+@Composable internal fun SettingsItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(icon)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title, style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (subtitle != null) MutedText(subtitle)
+        }
+        Icon(
+            Icons.Default.ChevronRight, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

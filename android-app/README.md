@@ -1,0 +1,57 @@
+# Spendra for Android
+
+Native Kotlin and Jetpack Compose client for the existing Spendra NestJS API.
+
+## Setup
+
+1. Install Android Studio with Android SDK Platform 37 and the Android SDK Platform Tools. Use JDK 25 for Gradle, as selected by the checked-in daemon JVM configuration.
+2. Open `android-app/` in Android Studio and sync Gradle.
+3. The app defaults to the hosted API. For local development, start the NestJS API from `server/` using its documented configuration and a running MongoDB instance.
+4. Run the app on an emulator or device.
+
+The default API URL is `https://busty-expense-tracker-api.vercel.app/`. Override it with the Gradle property `spendraApiUrl` for local development, for example
+
+```powershell
+.\gradlew.bat :app:assembleDebug -PspendraApiUrl=http://192.168.1.20:8000/
+```
+
+For the Android emulator, use `-PspendraApiUrl=http://10.0.2.2:8000/` to reach a local API. For a USB-connected device, run `adb reverse tcp:8000 tcp:8000` and use `-PspendraApiUrl=http://127.0.0.1:8000/`. A physical device must be able to reach the API. Release builds require an HTTPS URL. The default is the hosted API. An override can be supplied as `-PspendraApiUrl=https://api.example.com/`. URLs are public build configuration and must never contain credentials. Cleartext is enabled only for debug builds.
+
+## Build and test
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
+
+The debug APK is under `app/build/outputs/apk/debug/`. Install with `adb install -r <apk>`. The project uses the Gradle wrapper and requires access to Google Maven and Maven Central.
+
+## Data and synchronization
+
+The app stores the session with an Android Keystore AES-GCM key. Room holds account-scoped cached months, profiles, pending operations and SMS review candidates. WorkManager retries when connectivity returns. Existing sessions can open cached months offline. A month must have been loaded before it can be viewed offline.
+
+Changes are applied locally and queued in order. Expense creations carry a stable `clientMutationId`. Deploy the backend schema's unique user/mutation index before relying on retry safety. A failed operation remains visible in Profile. Retry after resolving the cause, or explicitly discard pending changes. Discarding cannot undo requests already accepted by the server. Signing out preserves pending data for the same account and clears the widget. Signing back into that account resumes synchronization.
+
+CSV export uses the authenticated `/users/export/csv` endpoint. Import accepts the EXPENSES section of Spendra exports, validates all rows and limits each import to 100 expenses. Imported records use the same idempotent queue.
+
+The profile API exposes read-only account information. No profile update endpoint exists in the current backend. Budget amounts are calculated from essential items.
+
+## SMS detection
+
+Debug builds include SMS detection by default. Release builds exclude SMS permission unless explicitly enabled. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
+
+For an eligible, approved distribution or controlled device testing, enable the optional manifest with
+
+```powershell
+.\gradlew.bat :app:assembleDebug -PspendraSmsEnabled=true
+```
+
+The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, deduplicates locally and opens a review queue. Only approved expense fields are sent to the API. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
+
+## Widget
+
+Add the Spendra spending widget from the launcher. It uses the signed-in account's cached current-month expenses and clears the displayed amount on sign-out. Android controls periodic widget refresh timing.
+
+## Known limitations
+
+SMS parsing covers a conservative subset of bank alert formats. Play approval and real bank-message testing remain necessary. The API provides no profile editing endpoint. Offline views are limited to locally cached data. Room data is protected by the app sandbox and device storage encryption; the database itself is not encrypted. Server-side concurrent edits have no version field, so updates use the backend's existing last-write behavior.

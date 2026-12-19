@@ -1,0 +1,72 @@
+package com.example.spendra
+
+import com.example.spendra.data.*
+import com.example.spendra.detection.SmsParser
+import org.junit.Assert.*
+import org.junit.Test
+
+class TrackerLogicTest {
+    @Test fun expensesKeepSameOrderForLocalAndServerDates() {
+        val older = Expense("a", date = "2026-02-01T00:00:00.000Z", createdAt = "2026-02-01T10:00:00.100Z")
+        val newer = Expense("b", date = "2026-02-01", createdAt = "2026-02-01T10:00:00.120Z")
+        val nextDay = Expense("c", date = "2026-02-02")
+        assertEquals(listOf("c", "b", "a"), listOf(older, nextDay, newer).orderedExpenses().map { it._id })
+        assertEquals(listOf("c", "b", "a"), listOf(newer, older, nextDay).orderedExpenses().map { it._id })
+    }
+    @Test fun parsesKotakDebitAlert() {
+        val debit = SmsParser.parse(
+            "Rs.6.00 debited from A/C XXX7905 via Kotak Bank PG ref no.0258088492 on 17-DEC-26 .Not you? Click https://kotak.bank.in/KBANKT/fraud",
+            1769904000000L
+        )!!
+        assertEquals(6.0, debit.amount, 0.0)
+        assertEquals("Kotak Bank PG", debit.title)
+        assertEquals("2026-12-17", debit.date)
+    }
+    @Test fun expenseValidationRejectsInvalidDatesAndAmounts() {
+        assertNull(validateExpense("Lunch", 20.0, "2026-02-28", "Food", ""))
+        assertNotNull(validateExpense("Lunch", 20.0, "2026-02-30", "Food", ""))
+        assertNotNull(validateExpense("Lunch", Double.NaN, "2026-02-28", "Food", ""))
+        assertNotNull(validateExpense("Lunch", 0.0, "2026-02-28", "Food", ""))
+    }
+    @Test fun monthAndAnalysis() {
+        assertEquals("2025-12", shiftMonth("2026-01", -1))
+        val result = analyze(listOf(Expense("1", "Lunch", 50.0, category = "Food", date = "2026-02-01"),
+            Expense("2", "Bus", 20.0, category = "Transportation", date = "2026-02-08")))
+        assertEquals(70.0, result.total, 0.0)
+        assertEquals(50.0, result.weekly[1]!!, 0.0)
+        assertEquals("1", result.largest.first()._id)
+    }
+    @Test fun csvHandlesQuotedFieldsAndRejectsInvalidRows() {
+        val csv = "EXPENSES\n_id,title,amount,description,category,date\n1,\"Lunch, tea\",50,\"a \"\"quote\"\"\",Food,2026-02-01\n\nBUDGETS\nNo budgets found."
+        val parsed = SpendraCsv.parse(csv)
+        assertEquals("Lunch, tea", parsed.single().title)
+        assertEquals("a \"quote\"", parsed.single().description)
+        assertThrows(IllegalArgumentException::class.java) {
+            SpendraCsv.parse("EXPENSES\ntitle,amount,date\nLunch,-1,2026-02-01")
+        }
+    }
+    @Test fun csvLimitsImport() {
+        val csv = "EXPENSES\ntitle,amount,date\n" + (1..101).joinToString("\n") { "Lunch,10,2026-02-01" }
+        assertThrows(IllegalArgumentException::class.java) { SpendraCsv.parse(csv) }
+    }
+    @Test fun smsRequiresDebitAndRejectsPromotionsAndCredits() {
+        val time = 1769904000000L
+        val debit = SmsParser.parse("INR 1,250.50 debited at Cafe on 01/02/2026", time)
+        assertEquals(1250.50, debit!!.amount, 0.0)
+        assertEquals("2026-02-01", debit.date)
+        assertEquals("2026-02-01", SmsParser.parse("INR 50 paid at Cafe on 01 Feb 2026", time)?.date)
+        assertNull(SmsParser.parse("INR 10 credited at Cafe", time))
+        assertNull(SmsParser.parse("OTP 1234 payment INR 10 at Cafe", time))
+        assertNull(SmsParser.parse("INR 10 debited at Cafe on 31/02/2026", time))
+    }
+    @Test fun smsMatchesMobileDebitRules() {
+        val time = 1769904000000L
+        val reference = SmsParser.parse("Your card debited by 250 at Cafe on 01/02/2026", time)!!
+        assertEquals(250.0, reference.amount, 0.0)
+        assertEquals("Cafe", reference.title)
+        assertEquals("AB", SmsParser.parse("Rs. 10 paid at AB", time)!!.title)
+        assertNull(SmsParser.parse("INR 0 paid at Cafe", time))
+        assertNull(SmsParser.parse("INR 10 payment offer at Cafe", time))
+        assertNull(SmsParser.parse("INR 10 received at Cafe", time))
+    }
+}
