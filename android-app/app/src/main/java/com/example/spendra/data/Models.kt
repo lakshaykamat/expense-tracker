@@ -41,8 +41,12 @@ data class Analysis(val total: Double, val daily: Map<Int, Double>, val weekly: 
     val category: Map<String, Double>, val largest: List<Expense>)
 fun analyze(expenses: List<Expense>): Analysis {
     val dated = expenses.mapNotNull { e -> runCatching { LocalDate.parse(e.date.take(10)) }.getOrNull()?.let { it to e } }
+    val largest = expenses.groupBy { it.title.trim().lowercase(Locale.ROOT) }.values.map { group ->
+        group.first().copy(title = group.first().title.trim(), amount = group.sumOf { it.amount })
+    }.sortedByDescending { it.amount }.take(5)
     return Analysis(expenses.sumOf { it.amount }, dated.groupBy { it.first.dayOfMonth }.mapValues { it.value.sumOf { p -> p.second.amount } }.toSortedMap(),
-        dated.groupBy { (it.first.dayOfMonth - 1) / 7 + 1 }.mapValues { it.value.sumOf { p -> p.second.amount } }.toSortedMap(),
+        dated.groupBy { (it.first.dayOfMonth - 1 + it.first.withDayOfMonth(1).dayOfWeek.value - 1) / 7 + 1 }
+            .mapValues { it.value.sumOf { p -> p.second.amount } }.toSortedMap(),
         expenses.groupBy { it.category ?: "Miscellaneous" }.mapValues { it.value.sumOf { e -> e.amount } }.toList().sortedByDescending { it.second }.toMap(),
-        expenses.sortedByDescending { it.amount }.take(5))
+        largest)
 }

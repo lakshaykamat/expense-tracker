@@ -45,3 +45,4 @@ skills-lock.json
 # Static landing production output
 landing/dist/
 landing/preview-*.png
+.idea/

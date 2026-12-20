@@ -27,12 +27,12 @@ import java.util.Locale
 internal const val UI_MOTION_MS = 140
 private val pageInset = 16.dp
 private val pageGap = 12.dp
+private val cardShape = RoundedCornerShape(10.dp)
 
 @Composable fun Page(scrollable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val scroll = rememberScrollState()
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()
-            .then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier)
+            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = pageInset, vertical = pageGap),
             verticalArrangement = Arrangement.spacedBy(pageGap), content = content)
     }
@@ -56,10 +56,12 @@ private val pageGap = 12.dp
 @Composable fun Panel(
     contentPadding: Dp = 12.dp,
     spacing: Dp = 6.dp,
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+    Surface(modifier.fillMaxWidth(), shape = cardShape,
+        color = containerColor, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
 }
@@ -98,15 +100,31 @@ private val pageGap = 12.dp
         }
     }
 }
-@Composable fun SpendingProgress(spent: Double, limit: Double) {
+@Composable fun SpendingProgress(spent: Double, limit: Double, showUsageColor: Boolean = false, tintTrack: Boolean = false) {
     val progress = if (limit > 0) (spent / limit).coerceIn(0.0, 1.0).toFloat() else 0f
-    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+    val color = when {
+        !showUsageColor || limit <= 0 -> MaterialTheme.colorScheme.primary
+        spent >= limit -> androidx.compose.ui.graphics.Color(0xFFBA1A1A)
+        spent >= limit * 0.8 -> androidx.compose.ui.graphics.Color(0xFFD08A00)
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val track = if (tintTrack) color.copy(alpha = .18f) else MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(track)) {
+        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(color))
     }
 }
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Summary(spent: Double, budget: Budget?, budgetPage: Boolean = false) {
-    Panel(contentPadding = if (budgetPage) 12.dp else 20.dp, spacing = if (budgetPage) 6.dp else 12.dp) {
+@Composable fun Summary(spent: Double, budget: Budget?, budgetPage: Boolean = false, showUsageColor: Boolean = false, tintTrack: Boolean = false) {
+    val cardColor = if (tintTrack && budget != null && budget.limit > 0) {
+        val usageColor = when {
+            spent >= budget.limit -> androidx.compose.ui.graphics.Color(0xFFBA1A1A)
+            spent >= budget.limit * .8 -> androidx.compose.ui.graphics.Color(0xFFD08A00)
+            else -> MaterialTheme.colorScheme.primary
+        }
+        androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surface, usageColor, .10f)
+    } else MaterialTheme.colorScheme.surface
+    Panel(contentPadding = if (budgetPage) 12.dp else 20.dp, spacing = if (budgetPage) 6.dp else 12.dp,
+        containerColor = cardColor) {
         if (budgetPage) MutedText("Monthly budget")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (budgetPage && budget != null) displayMoney(budget.limit) else displayMoney(spent),
@@ -117,7 +135,7 @@ private val pageGap = 12.dp
             }
         }
         if (budget != null) {
-            SpendingProgress(spent, budget.limit)
+            SpendingProgress(spent, budget.limit, showUsageColor = showUsageColor, tintTrack = tintTrack)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MutedText("${displayMoney(budget.limit - spent)} remaining")
@@ -156,15 +174,17 @@ internal fun categoryIcon(category: String?): ImageVector = when (category) {
 }
 @Composable internal fun ExpenseRowContent(e: Expense, edit: () -> Unit, delete: () -> Unit, showActions: Boolean) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clickable(onClick = edit).padding(vertical = 6.dp),
+    Panel(contentPadding = 12.dp, modifier = Modifier.clickable(onClick = edit)) {
+    Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically) {
         CategoryBadge(e.category)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(e.title, style = MaterialTheme.typography.titleSmall)
-            MutedText("${expenseDateLabel(e.date)} · ${e.category ?: "Miscellaneous"}")
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(e.title, style = MaterialTheme.typography.titleMedium)
+            MutedText(expenseDateLabel(e.date))
         }
-        Text("−${displayMoney(e.amount)}", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.width(8.dp))
+        Text(displayMoney(e.amount), style = MaterialTheme.typography.titleMedium)
         if (showActions) Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, "Expense actions", Modifier.size(18.dp)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -172,6 +192,7 @@ internal fun categoryIcon(category: String?): ImageVector = when (category) {
                 DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; delete() })
             }
         }
+    }
     }
 }
 @Composable fun Confirm(title: String, message: String, dismiss: () -> Unit, confirm: () -> Unit) {

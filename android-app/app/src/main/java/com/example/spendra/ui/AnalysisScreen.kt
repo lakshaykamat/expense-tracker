@@ -1,12 +1,18 @@
 package com.example.spendra.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,14 +28,14 @@ import java.text.DecimalFormat
         MonthPicker(month, change)
         if (!data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
         if (data.cached || data.expenses.isNotEmpty()) {
-            Summary(analysis.total, data.budget)
+            Summary(analysis.total, data.budget, showUsageColor = true, tintTrack = true)
             if (analysis.total > 0) {
                 SectionTitle("Weekly spending")
-                Panel(contentPadding = 16.dp, spacing = 10.dp) {
+                Panel(contentPadding = 16.dp, spacing = 12.dp) {
                     WeeklySpending(month, analysis.weekly)
                 }
                 SectionTitle("Category breakdown")
-                Panel(contentPadding = 16.dp, spacing = 14.dp) {
+                Panel(contentPadding = 16.dp, spacing = 12.dp) {
                     analysis.category.forEach { (category, amount) ->
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -43,7 +49,7 @@ import java.text.DecimalFormat
                     }
                 }
                 SectionTitle("Largest expenses")
-                Panel(contentPadding = 16.dp, spacing = 8.dp) {
+                Panel(contentPadding = 16.dp, spacing = 12.dp) {
                     analysis.largest.forEachIndexed { index, expense ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CategoryBadge(expense.category)
@@ -63,19 +69,53 @@ import java.text.DecimalFormat
 }
 
 @Composable private fun WeeklySpending(month: String, weekly: Map<Int, Double>) {
-    val weeks = (YearMonth.parse(month).lengthOfMonth() + 6) / 7
-    val max = weekly.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (week in 1..weeks) {
-            val amount = weekly[week] ?: 0.0
-            Column(Modifier.weight(1f).semantics { contentDescription = "Week $week, ${displayMoney(amount)}" },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.BottomCenter) {
-                    if (amount > 0) Box(Modifier.fillMaxWidth(.65f).fillMaxHeight((amount / max).toFloat().coerceIn(0f, 1f))
-                        .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(MaterialTheme.colorScheme.primary))
+    val selected = YearMonth.parse(month)
+    val today = java.time.LocalDate.parse(com.example.spendra.data.today())
+    val current = YearMonth.from(today)
+    val firstMonday = selected.atDay(1).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    fun weekIndex(date: java.time.LocalDate) = java.time.temporal.ChronoUnit.DAYS.between(firstMonday, date).toInt() / 7 + 1
+    val weeks = when {
+        selected < current -> weekIndex(selected.atEndOfMonth())
+        selected == current -> weekIndex(today)
+        else -> 0
+    }
+    if (weeks == 0) {
+        MutedText("No weeks have started this month yet.")
+        return
+    }
+    val max = (1..weeks).maxOfOrNull { weekly[it] ?: 0.0 }?.coerceAtLeast(1.0) ?: 1.0
+    val line = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outline.copy(alpha = .45f)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val inset = 8.dp.toPx()
+            val height = size.height - inset * 2
+            for (step in 0..3) {
+                val y = inset + height * step / 3
+                drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            val points = (1..weeks).map { week ->
+                Offset(size.width * (week - .5f) / weeks,
+                    inset + height * (1f - ((weekly[week] ?: 0.0) / max).toFloat().coerceIn(0f, 1f)))
+            }
+            val path = Path().apply {
+                points.forEachIndexed { index, point ->
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
                 }
-                Text("W$week", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(compactAmount(amount), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+            drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            points.forEach { drawCircle(line, radius = 4.dp.toPx(), center = it) }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            for (week in 1..weeks) {
+                val amount = weekly[week] ?: 0.0
+                val calendarWeek = firstMonday.plusWeeks((week - 1).toLong())
+                    .get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())
+                Column(Modifier.weight(1f).semantics { contentDescription = "Calendar week $calendarWeek, ${displayMoney(amount)}" },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("W$calendarWeek", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(compactAmount(amount), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
             }
         }
     }

@@ -70,7 +70,7 @@ private val tabs = listOf(
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp)) {
             tabs.forEach { tab ->
-                val selected = route == tab.route || (route == "all-expenses" && tab.route == "expenses") ||
+                val selected = route == tab.route ||
                     (route == "data-tools" && tab.route == "settings")
                 val color by animateColorAsState(
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -124,10 +124,10 @@ private val tabs = listOf(
         LaunchedEffect(review) {
             if (review) { nav.navigate("review") { launchSingleTop = true }; consumeReview() }
         }
-        val showBar = route != "data-tools" && route != "review" && route != "budget-edit"
+        val showBar = route != "data-tools" && route != "review" && route != "budget-edit" && route != "expense-search"
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = { if (showBar) TrackerNavigation(route, ::navigate) },
             floatingActionButton = {
-                if (route == "expenses" || route == "all-expenses") {
+                if (route == "expenses") {
                     FloatingActionButton(onClick = ::add, shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary) {
@@ -155,19 +155,11 @@ private val tabs = listOf(
                     popExitTransition = { fadeOut(tween(UI_MOTION_MS)) }) {
                     composable("expenses") {
                         ExpensesScreen(data, month, { vm.month.value = it },
-                            { nav.navigate("review") }, { nav.navigate("all-expenses") }, ::editExpense, { deleting = it })
+                            { nav.navigate("review") }, { nav.navigate("expense-search") }, ::editExpense, { deleting = it })
                     }
-                    composable("all-expenses") {
-                        Page(scrollable = false) {
-                            PageHeader("Expenses", back = { nav.popBackStack() })
-                            MonthPicker(month) { vm.month.value = it }
-                            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 72.dp)) {
-                                if (data.expenses.isEmpty()) item { Empty("No expenses for this month.") }
-                                items(data.expenses.orderedExpenses(), key = { it._id }) { e ->
-                                    ExpenseRow(e, { editExpense(e) }, { deleting = e })
-                                }
-                            }
-                        }
+                    composable("expense-search") {
+                        ExpenseSearchScreen(data, month, { vm.month.value = it }, { nav.popBackStack() },
+                            ::editExpense, { deleting = it })
                     }
                     composable("budgets") {
                         BudgetsScreen(data, month, { vm.month.value = it }) {
@@ -201,21 +193,23 @@ private val tabs = listOf(
                         }
                     }
                     composable("review") {
-                        Page {
-                            PageHeader("Review transactions", back = { nav.popBackStack() })
-                            if (data.candidates.isEmpty()) Empty("No transactions to review.")
-                            data.candidates.groupBy { it.date }.toSortedMap(reverseOrder()).forEach { (date, candidates) ->
+                        val groups = remember(data.candidates) { data.candidates.groupBy { it.date }.toSortedMap(reverseOrder()) }
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item { PageHeader("Review transactions", back = { nav.popBackStack() }) }
+                            if (groups.isEmpty()) item { Empty("No transactions to review.") }
+                            groups.forEach { (date, candidates) ->
                                 val dateLabel = runCatching {
                                     java.time.LocalDate.parse(date).format(
                                         java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault())
                                     )
                                 }.getOrDefault(date)
-                                Text(
+                                item { Text(
                                     dateLabel,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                candidates.forEach { c ->
+                                ) }
+                                items(candidates, key = { it.fingerprint }) { c ->
                                     ReviewTransactionPanel(
                                         candidate = c,
                                         dismiss = { vm.action { vm.repo.dismissCandidate(c.fingerprint) } },
