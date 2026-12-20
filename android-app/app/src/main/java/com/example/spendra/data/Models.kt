@@ -16,7 +16,7 @@ fun List<Expense>.orderedExpenses(): List<Expense> = sortedWith(
 )
 data class ExpenseInput(val title: String, val amount: Double, val description: String,
     val category: String, val date: String, val source: String = "mobile_manual", val clientMutationId: String? = null)
-data class EssentialItem(val name: String, val amount: Double? = null)
+data class EssentialItem(val name: String, val amount: Double? = null, val category: String? = null)
 data class Budget(val _id: String = "", val month: String = "", val essentialItems: List<EssentialItem> = emptyList(),
     val totalBudget: Double = 0.0, val spentAmount: Double = 0.0) {
     val limit get() = essentialItems.sumOf { it.amount ?: 0.0 }

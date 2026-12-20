@@ -24,6 +24,7 @@ export function useBudgetForm({
   );
   const [newItemName, setNewItemName] = useState("");
   const [newItemAmount, setNewItemAmount] = useState("");
+  const [newItemCategory, setNewItemCategory] = useState("");
 
   useEffect(() => {
     if (open) {
@@ -31,6 +32,7 @@ export function useBudgetForm({
       setFormData(initialData);
       setNewItemName("");
       setNewItemAmount("");
+      setNewItemCategory("");
     }
   }, [editingBudget, open, defaultMonth]);
 
@@ -58,6 +60,7 @@ export function useBudgetForm({
     const item: EssentialItem = {
       name: newItemName.trim(),
       amount: newItemAmount ? parseFloat(newItemAmount) : undefined,
+      category: newItemCategory || undefined,
     };
 
     const validation = validateBudgetItemData(item);
@@ -73,7 +76,13 @@ export function useBudgetForm({
 
     setNewItemName("");
     setNewItemAmount("");
-  }, [newItemName, newItemAmount]);
+    setNewItemCategory("");
+  }, [newItemName, newItemAmount, newItemCategory]);
+
+  const updateItemCategory = (index: number, category: string) => {
+    setFormData(prev => ({ ...prev, essentialItems: prev.essentialItems?.map((item, i) =>
+      i === index ? { ...item, category: category || undefined } : item) }));
+  };
 
   const removeEssentialItem = useCallback((index: number) => {
     setFormData((prev) => ({
@@ -84,13 +93,16 @@ export function useBudgetForm({
 
   const totalBudget = calculateBudgetTotal(formData.essentialItems || []);
   const hasUnaddedItems =
-    newItemName.trim() !== "" || newItemAmount.trim() !== "";
+    newItemName.trim() !== "" || newItemAmount.trim() !== "" || newItemCategory !== "";
   const isSubmitDisabled = hasUnaddedItems;
 
   return {
     formData,
     newItemName,
     newItemAmount,
+    newItemCategory,
+    setNewItemCategory,
+    updateItemCategory,
     totalBudget,
     isSubmitDisabled,
     setNewItemName,

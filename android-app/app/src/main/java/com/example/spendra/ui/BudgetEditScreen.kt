@@ -22,14 +22,15 @@ import com.example.spendra.data.*
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-@Stable private class BudgetDraft(val id: String = UUID.randomUUID().toString(), name: String = "", amount: String = "") {
+@Stable private class BudgetDraft(val id: String = UUID.randomUUID().toString(), name: String = "", amount: String = "", category: String = "") {
     var name by mutableStateOf(name)
     var amount by mutableStateOf(amount)
+    var category by mutableStateOf(category)
 }
 
 private val draftSaver = listSaver<SnapshotStateList<BudgetDraft>, String>(
-    save = { list -> list.flatMap { listOf(it.id, it.name, it.amount) } },
-    restore = { values -> values.chunked(3).map { BudgetDraft(it[0], it[1], it[2]) }.toMutableStateList() }
+    save = { list -> list.flatMap { listOf(it.id, it.name, it.amount, it.category) } },
+    restore = { values -> values.chunked(4).map { BudgetDraft(it[0], it[1], it[2], it[3]) }.toMutableStateList() }
 )
 
 @Composable fun BudgetEditScreen(
@@ -40,7 +41,7 @@ private val draftSaver = listSaver<SnapshotStateList<BudgetDraft>, String>(
         (budget?.essentialItems?.map { item ->
             BudgetDraft(name = item.name, amount = item.amount?.let {
                 java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()
-            }.orEmpty())
+            }.orEmpty(), category = item.category.orEmpty())
         }?.ifEmpty { listOf(BudgetDraft()) } ?: listOf(BudgetDraft())).toMutableStateList()
     }
     var submitted by rememberSaveable { mutableStateOf(false) }
@@ -88,7 +89,7 @@ private val draftSaver = listSaver<SnapshotStateList<BudgetDraft>, String>(
                 val invalid = drafts.indexOfFirst { it.name.trim().length !in 3..100 ||
                     (names[it.name.trim().lowercase()] ?: 0) > 1 || invalidAmount(it.amount) }
                 if (invalid >= 0) scope.launch { listState.scrollToItem(invalid) }
-                else save(drafts.map { EssentialItem(it.name.trim(), it.amount.toDoubleOrNull()) })
+                else save(drafts.map { EssentialItem(it.name.trim(), it.amount.toDoubleOrNull(), it.category.ifEmpty { null }) })
             }) { Text(if (saving) "Saving…" else "Save budget") }
         }
     }
@@ -97,6 +98,7 @@ private val draftSaver = listSaver<SnapshotStateList<BudgetDraft>, String>(
 private fun invalidAmount(value: String): Boolean = value.isNotBlank() &&
     (value.toDoubleOrNull()?.let { it.isFinite() && it >= .01 } != true)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun BudgetItemFields(item: BudgetDraft, submitted: Boolean, duplicate: (String) -> Boolean, saving: Boolean) {
     val nameError = when {
         !submitted -> null
@@ -107,6 +109,18 @@ private fun invalidAmount(value: String): Boolean = value.isNotBlank() &&
     val amountError = if (submitted && invalidAmount(item.amount)) "Enter an amount of at least 0.01." else null
     OutlinedTextField(item.name, { item.name = it }, Modifier.fillMaxWidth(), label = { Text("Item name") },
         singleLine = true, enabled = !saving, isError = nameError != null, supportingText = nameError?.let { { Text(it) } })
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (!saving) expanded = it }) {
+        OutlinedTextField(value = item.category.ifEmpty { "Match by name" }, onValueChange = {}, readOnly = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(), label = { Text("Category (optional)") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) })
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf("") + categories).forEach { category ->
+                DropdownMenuItem(text = { Text(category.ifEmpty { "Match by name" }) },
+                    onClick = { item.category = category; expanded = false })
+            }
+        }
+    }
     OutlinedTextField(item.amount, { item.amount = it }, Modifier.fillMaxWidth(), label = { Text("Limit (optional)") },
         prefix = { Text("₹ ") }, singleLine = true, enabled = !saving,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

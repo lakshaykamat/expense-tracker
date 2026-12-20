@@ -4,6 +4,7 @@ import { Document, Types } from 'mongoose';
 export interface EssentialItem {
   name: string;
   amount?: number;
+  category?: string;
 }
 
 export type BudgetDocument = Budget & Document;

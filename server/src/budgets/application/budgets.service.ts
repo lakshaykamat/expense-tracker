@@ -8,6 +8,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
 import { CreateBudgetDto } from '../presentation/dto/create-budget.dto';
 import { UpdateBudgetDto } from '../presentation/dto/update-budget.dto';
+import { EXPENSE_CATEGORIES } from '../../modules/expenses/constants/categories.js';
 import {
   Budget,
   BudgetDocument,
@@ -33,6 +34,15 @@ import {
 
 const TOP_ITEMS_LIMIT = 5;
 
+function validateItemCategories(items?: EssentialItem[]) {
+  for (const item of items ?? []) {
+    if (item.category == null) continue;
+    if (!(EXPENSE_CATEGORIES as readonly string[]).includes(item.category)) {
+      throw new BadRequestException('Choose a valid expense category');
+    }
+  }
+}
+
 @Injectable()
 export class BudgetsService {
   private readonly logger = new Logger(BudgetsService.name);
@@ -47,6 +57,7 @@ export class BudgetsService {
   }
 
   async create(createBudgetDto: CreateBudgetDto, userId: string) {
+    validateItemCategories(createBudgetDto.essentialItems);
     if (!isValidMonthFormat(createBudgetDto.month)) {
       throw new BadRequestException('Invalid month format. Expected YYYY-MM');
     }
@@ -106,6 +117,7 @@ export class BudgetsService {
   }
 
   async update(id: string, updateBudgetDto: UpdateBudgetDto, userId: string) {
+    validateItemCategories(updateBudgetDto.essentialItems);
     if (!isValidObjectId(id)) {
       throw new BadRequestException('Invalid budget ID format');
     }
@@ -256,6 +268,7 @@ export class BudgetsService {
     );
 
     if (!existingItem) {
+      validateItemCategories([...budget.essentialItems, trimmedItem]);
       budget.essentialItems.push(trimmedItem);
       await budget.save();
     }

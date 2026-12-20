@@ -8,13 +8,19 @@ import {
   MaxLength,
   ValidateNested,
   Matches,
+  IsIn,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { EXPENSE_CATEGORIES } from '../../../modules/expenses/constants/categories.js';
 
 const trimString = () =>
   Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
 export class EssentialItemDto {
+  @IsOptional()
+  @IsIn(EXPENSE_CATEGORIES, { message: 'Choose a valid expense category' })
+  category?: string;
+
   @IsString({ message: 'Item name must be a string' })
   @MinLength(3, { message: 'Item name must be at least 3 characters long' })
   @MaxLength(100, { message: 'Item name must be at most 100 characters long' })

@@ -41,8 +41,18 @@ import com.example.spendra.data.*
                 }
             }
             if (budget.essentialItems.isEmpty()) Empty("No essential items yet.")
+            fun matchesCategory(expense: Expense, item: EssentialItem): Boolean {
+                val category = item.category ?: return false
+                if (expense.category?.trim()?.equals(category, ignoreCase = true) != true) return false
+                val shared = budget.essentialItems.count { it.category?.equals(category, ignoreCase = true) == true } > 1
+                return !shared || expense.title.trim().equals(item.name.trim(), ignoreCase = true)
+            }
             budget.essentialItems.forEach { item ->
-                val itemSpent = data.expenses.filter { it.category?.equals(item.name, ignoreCase = true) == true }.sumOf { it.amount }
+                val itemSpent = data.expenses.filter {
+                    if (item.category != null) matchesCategory(it, item)
+                    else it.title.trim().equals(item.name.trim(), ignoreCase = true) &&
+                        budget.essentialItems.none { other -> matchesCategory(it, other) }
+                }.sumOf { it.amount }
                 BudgetItemCard(item, itemSpent)
             }
             Spacer(Modifier.height(24.dp))
@@ -53,7 +63,7 @@ import com.example.spendra.data.*
 @Composable private fun BudgetItemCard(item: EssentialItem, spent: Double) {
     Panel(contentPadding = 12.dp, spacing = 8.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CategoryBadge(categories.firstOrNull { it.equals(item.name, ignoreCase = true) } ?: item.name)
+            CategoryBadge(item.category ?: categories.firstOrNull { it.equals(item.name, ignoreCase = true) } ?: item.name)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.titleSmall)

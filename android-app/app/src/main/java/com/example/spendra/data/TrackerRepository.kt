@@ -33,6 +33,8 @@ class TrackerRepository @Inject constructor(
     private val mutex = Mutex()
     private val _syncFailure = MutableStateFlow<Pair<String, String>?>(null)
     val syncFailure = _syncFailure.asStateFlow()
+    private val _syncing = MutableStateFlow(false)
+    val syncing = _syncing.asStateFlow()
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
     private fun account() = store.read()?.user?.id ?: throw ApiFailure(401, "Sign in to continue.")
     private suspend fun <T> cached(account: String, key: String, type: java.lang.reflect.Type): T? =
@@ -187,6 +189,8 @@ class TrackerRepository @Inject constructor(
         updateWidget(id)
     }
     suspend fun sync(): Boolean = locked {
+        _syncing.value = true
+        try {
         val id = store.read()?.user?.id ?: return@locked true
         _syncFailure.value = null
         while (true) {
@@ -270,6 +274,9 @@ class TrackerRepository @Inject constructor(
         }
         updateWidget(id)
         true
+        } finally {
+            _syncing.value = false
+        }
     }
     private fun schedule() {
         val work = OneTimeWorkRequestBuilder<SyncWorker>()

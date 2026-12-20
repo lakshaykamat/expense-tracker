@@ -32,6 +32,7 @@ import com.example.spendra.data.*
 @Composable fun SettingsScreen(vm: TrackerViewModel, data: ScreenData, user: Profile, review: () -> Unit, dataTools: () -> Unit) {
     val context = LocalContext.current
     val enabled by vm.smsEnabled.collectAsStateWithLifecycle()
+    val syncing by vm.repo.syncing.collectAsStateWithLifecycle()
     var smsDialog by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
 
@@ -70,15 +71,13 @@ import com.example.spendra.data.*
         SettingsSection("Data") {
             SettingsItem(
                 icon = Icons.Default.Sync,
-                title = "Synchronization",
-                subtitle = if (data.pending.isEmpty()) "No pending changes" else "${data.pending.size} pending changes",
+                title = if (syncing) "Syncing" else "Synchronization",
                 onClick = { syncDetails = true }
             )
             SettingsDivider()
             SettingsItem(
                 icon = Icons.Default.ImportExport,
                 title = "CSV import / export",
-                subtitle = "Manage your data files",
                 onClick = dataTools
             )
         }
@@ -98,7 +97,6 @@ import com.example.spendra.data.*
                 SettingsIcon(Icons.Default.Message)
                 Column(Modifier.weight(1f)) {
                     Text("SMS detection", style = MaterialTheme.typography.titleSmall)
-                    MutedText(if (enabled) "On" else "Off")
                 }
                 Switch(checked = enabled, onCheckedChange = null)
             }
@@ -192,7 +190,6 @@ import com.example.spendra.data.*
         SettingsIcon(Icons.Default.Notifications)
         Column(Modifier.weight(1f)) {
             Text("Daily spending reminder", style = MaterialTheme.typography.titleSmall)
-            MutedText(if (enabled) "On · Around 10 PM" else "Off")
         }
         Switch(checked = enabled, onCheckedChange = null)
     }

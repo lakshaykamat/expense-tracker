@@ -6,6 +6,7 @@ import { Label } from "@/shared/components/ui/label";
 import { Plus, X, Calendar } from "lucide-react";
 import { formatCurrency } from "@/utils/currency.utils";
 import type { CreateBudgetData, EssentialItem } from "@/types";
+import { EXPENSE_CATEGORIES } from "@/constants";
 
 /**
  * Shared form body for budget create/edit (month + essential items).
@@ -15,6 +16,9 @@ export interface BudgetFormContentProps {
   formData: CreateBudgetData;
   newItemName: string;
   newItemAmount: string;
+  newItemCategory: string;
+  setNewItemCategory: (v: string) => void;
+  updateItemCategory: (index: number, category: string) => void;
   totalBudget: number;
   setNewItemName: (v: string) => void;
   setNewItemAmount: (v: string) => void;
@@ -27,6 +31,9 @@ export function BudgetFormContent({
   formData,
   newItemName,
   newItemAmount,
+  newItemCategory,
+  setNewItemCategory,
+  updateItemCategory,
   totalBudget,
   setNewItemName,
   setNewItemAmount,
@@ -104,6 +111,12 @@ export function BudgetFormContent({
           </Button>
         </div>
 
+        <select aria-label="New item category" className="w-full rounded-md border border-input bg-background p-2"
+          value={newItemCategory} onChange={e => setNewItemCategory(e.target.value)}>
+          <option value="">Match by name</option>
+          {EXPENSE_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
+        </select>
+
         {formData.essentialItems && formData.essentialItems.length > 0 ? (
           <div className="space-y-2">
             {formData.essentialItems.map((item: EssentialItem & { name: string; amount?: number }, index: number) => (
@@ -113,6 +126,11 @@ export function BudgetFormContent({
               >
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-base truncate">{item.name}</div>
+                  <select aria-label={`Category for ${item.name}`} className="rounded-md border border-input bg-background p-1 text-sm"
+                    value={item.category || ""} onChange={e => updateItemCategory(index, e.target.value)}>
+                    <option value="">Match by name</option>
+                    {EXPENSE_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
+                  </select>
                   {item.amount != null && (
                     <div className="text-sm text-muted-foreground">
                       {formatCurrency(item.amount)}

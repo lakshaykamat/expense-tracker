@@ -47,6 +47,9 @@ export function BudgetDialog({
             <BudgetFormContent
               formData={form.formData}
               newItemName={form.newItemName}
+              newItemCategory={form.newItemCategory}
+              setNewItemCategory={form.setNewItemCategory}
+              updateItemCategory={form.updateItemCategory}
               newItemAmount={form.newItemAmount}
               totalBudget={form.totalBudget}
               setNewItemName={form.setNewItemName}

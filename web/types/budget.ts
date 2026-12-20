@@ -1,6 +1,7 @@
 export interface EssentialItem {
   name: string;
   amount?: number;
+  category?: string;
 }
 
 export interface Budget {
