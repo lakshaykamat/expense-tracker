@@ -1,14 +1,13 @@
 {
-  "tag_name": "v1.1.0",
-  "name": "Spendra Android v1.1.0",
-  "published_at": "2026-12-20T10:19:20Z",
-  "html_url": "https://github.com/lakshaykamat/expense-tracker/releases/tag/v1.1.0",
-  "body": "Spendra Android v1.1.0 brings a refreshed expense experience, clearer budget tracking, and more useful spending insights.\n\n## What's new\n\n### Expenses\n- Search expenses by title, description, or category from a dedicated search screen.\n- Filter results by category and month.\n- Browse the latest 10 expenses, expand the list with See all, and load more as you scroll.\n- Enjoy clearer amount typography and consistent expense cards.\n\n### Budgets\n- Assign optional categories to budget items and reuse a category across multiple items.\n- Shared categories match expense titles to distinguish individual budget items.\n- Updated the budget editor and summary layout.\n\n### Insights\n- See weekly spending as a line chart with calendar week numbers. Future weeks are hidden.\n- Repeated expense titles are combined in the largest-expenses ranking.\n- Budget usage colors now appear on summary cards and progress bars.\n\n### Improvements\n- Lazy lists reduce unnecessary rendering on expense, budget, and transaction review screens.\n- Simplified Settings labels and synchronization status.\n- Standardized card styling and spacing across screens.\n\n## Installation\n\nDownload **Spendra-v1.1.0.apk** for Android 10 or later. This APK is signed with the same release certificate as v1.0.0 and can be installed as an update.\r\n",
+  "tag_name": "v1.2.0",
+  "name": "Spendra Android v1.2.0",
+  "published_at": "2026-12-20T14:56:58Z",
+  "html_url": "https://github.com/lakshaykamat/expense-tracker/releases/tag/v1.2.0",
   "assets": [
     {
-      "name": "Spendra-v1.1.0.apk",
-      "size": 47527684,
-      "browser_download_url": "https://github.com/lakshaykamat/expense-tracker/releases/download/v1.1.0/Spendra-v1.1.0.apk"
+      "name": "Spendra-v1.2.0.apk",
+      "size": 47544068,
+      "browser_download_url": "https://github.com/lakshaykamat/expense-tracker/releases/download/v1.2.0/Spendra-v1.2.0.apk"
     }
   ]
 }

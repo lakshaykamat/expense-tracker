@@ -7,7 +7,7 @@ function display(release,source){
  document.querySelectorAll('[data-apk]').forEach(a=>a.href=apk.browser_download_url);
  document.querySelector('#release-version').textContent=release.tag_name;
  document.querySelector('#release-date').textContent=new Intl.DateTimeFormat('en',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.published_at));
- document.querySelector('#release-size').textContent=`${(apk.size/1024/1024).toFixed(1)} MB · Android 10+`;
+ document.querySelector('#release-size').textContent=`${(apk.size/1024/1024).toFixed(1)} MB`;
  document.querySelector('#release-status').textContent=source==='live'?'Latest published release · Direct from GitHub':'Last available release details · Check GitHub for updates';
  document.querySelector('.release-link').href=allowed(release.html_url)?release.html_url:releases;
 }
