@@ -7,6 +7,7 @@ import { ExpensesModule } from './modules/expenses/expenses.module';
 import { BudgetsModule } from './budgets/budgets.module';
 import { EmailModule } from './email/email.module';
 import { HealthController } from './health/health.controller';
+import { MobileVersionController } from './mobile-version/mobile-version.controller.js';
 
 @Module({
   imports: [
@@ -20,6 +21,6 @@ import { HealthController } from './health/health.controller';
     BudgetsModule,
     EmailModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MobileVersionController],
 })
 export class AppModule {}

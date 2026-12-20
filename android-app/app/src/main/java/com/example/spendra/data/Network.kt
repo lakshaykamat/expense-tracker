@@ -111,7 +111,8 @@ object NetworkModule {
         val client = OkHttpClient.Builder().callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val request = chain.request()
-                val public = request.url.encodedPath.trimEnd('/').substringAfterLast('/') in setOf("login", "register", "refresh")
+                val public = request.url.encodedPath.trimEnd('/').endsWith("/mobile-version/android") ||
+                    request.url.encodedPath.trimEnd('/').substringAfterLast('/') in setOf("login", "register", "refresh")
                 if (public) return@addInterceptor chain.proceed(request)
                 val session = store.read()
                 fun authenticated(token: String) = request.newBuilder().header("Authorization", "Bearer $token").build()

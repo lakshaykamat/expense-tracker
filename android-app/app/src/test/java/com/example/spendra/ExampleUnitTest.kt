@@ -6,6 +6,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrackerLogicTest {
+    @Test fun parsesKotakUpiIdRecipient() {
+        val message = "Sent Rs.60.00 from Kotak Bank A/c X7905 to 9319360277@ptyes on 20-12-26. UPI Ref 672004399760. Not done by you? Tap https://kotak.bank.in/KBANKT/Fraud"
+        assertEquals(
+            com.example.spendra.detection.Debit("9319360277@ptyes", 60.0, "2026-12-20"),
+            SmsParser.parse(message, 1769904000000L)
+        )
+    }
     @Test fun parsesKotakSentUpiMessages() {
         val samples = listOf(
             "Sent Rs.700.00 from Kotak Bank A/c X3608 to MONIKA KUMARI on 17-12-26. UPI Ref 037286208506. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud" to

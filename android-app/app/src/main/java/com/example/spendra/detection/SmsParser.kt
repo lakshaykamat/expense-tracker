@@ -11,6 +11,7 @@ object SmsParser {
     private val debit = Regex("""\b(debited|spent|purchase|paid|payment|txn|transaction|sent|withdrawn)\b""", RegexOption.IGNORE_CASE)
     private val amount = Regex("""(?:\bINR\b\s*|\bRs\.?\s*|₹\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val debitedBy = Regex("""\bdebited\s+by\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val upiRecipient = Regex("""\b(?:to|at)\s+([a-z0-9][a-z0-9._-]*@[a-z0-9][a-z0-9.-]*)(?=\s|[,;]|$)""", RegexOption.IGNORE_CASE)
     private val merchants = listOf(
         Regex("""\b(?:at|to|towards|for|via)\s+([A-Z0-9][A-Z0-9 &'._-]{1,39}?)(?=\s+(?:on|using|via|ref(?:no)?|txn|available|bal|avl|dated)\b|[.,;]|$)""", RegexOption.IGNORE_CASE),
         Regex("""\b(?:UPI|POS|ECOM)\s*(?:txn|payment)?\s*(?:to|at)\s+([A-Z0-9][A-Z0-9 &'._-]{1,39}?)(?=\s+(?:on|using|via|ref(?:no)?|txn|available|bal)\b|[.,;]|$)""", RegexOption.IGNORE_CASE)
@@ -26,7 +27,8 @@ object SmsParser {
         val value = (amount.find(text) ?: debitedBy.find(text))?.groupValues?.get(1)
             ?.replace(",", "")?.toDoubleOrNull() ?: return null
         if (!value.isFinite() || value <= 0 || value > 100_000_000) return null
-        val merchant = merchants.asSequence().mapNotNull { it.find(text)?.groupValues?.get(1)?.trim() }
+        val merchant = upiRecipient.find(text)?.groupValues?.get(1)
+            ?: merchants.asSequence().mapNotNull { it.find(text)?.groupValues?.get(1)?.trim() }
             .firstOrNull { it.length >= 2 } ?: return null
         val title = merchant.replace(Regex("""\s{2,}"""), " ").trim('*', '#', '-').trim().take(100)
         if (title.length < 2) return null

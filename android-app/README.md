@@ -36,6 +36,17 @@ CSV export uses the authenticated `/users/export/csv` endpoint. Import accepts t
 
 The profile API exposes read-only account information. No profile update endpoint exists in the current backend. Budget amounts are calculated from essential items.
 
+## Android update notifications
+
+The app checks `GET mobile-version/android` on startup. Set
+`ANDROID_LATEST_VERSION_CODE` on the API deployment to the published Android
+version code and `ANDROID_UPDATE_URL` to the HTTPS page where users can
+download the update. The default latest code is 2. The prompt is dismissible
+and unavailable checks do not block offline use. Increase `versionCode` for
+each release and publish the update before raising the server value.
+
+Installed builds must already include the update checker to show the prompt.
+
 ## SMS detection
 
 Debug and release builds include SMS detection and its manifest permission. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
