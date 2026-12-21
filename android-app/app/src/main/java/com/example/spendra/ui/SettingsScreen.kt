@@ -29,7 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.spendra.BuildConfig
 import com.example.spendra.data.*
 
-@Composable fun SettingsScreen(vm: TrackerViewModel, data: ScreenData, user: Profile, review: () -> Unit, dataTools: () -> Unit) {
+@Composable fun SettingsScreen(
+    vm: TrackerViewModel, data: ScreenData, user: Profile,
+    review: () -> Unit, dataTools: () -> Unit, diagnostics: () -> Unit
+) {
     val context = LocalContext.current
     val enabled by vm.smsEnabled.collectAsStateWithLifecycle()
     val syncing by vm.repo.syncing.collectAsStateWithLifecycle()
@@ -128,6 +131,12 @@ import com.example.spendra.data.*
                 }
                 Switch(checked = enabled, onCheckedChange = null)
             }
+            SettingsDivider()
+            SettingsItem(
+                icon = Icons.Default.Info,
+                title = "SMS diagnostics",
+                onClick = diagnostics
+            )
             SettingsDivider()
             SettingsItem(
                 icon = Icons.Default.NotificationsNone,

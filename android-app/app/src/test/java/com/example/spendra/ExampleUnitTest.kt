@@ -6,6 +6,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrackerLogicTest {
+    @Test fun acceptsOutgoingPaymentsWithoutRecipient() {
+        val time = 1769904000000L
+        assertEquals(
+            com.example.spendra.detection.Debit("Payment", 1000.0, "2026-12-21"),
+            SmsParser.parse("Sent Rs.1000.00 from Kotak Bank A/c X1234 on 21-12-26.", time)
+        )
+        assertEquals(250.0, SmsParser.parse("Your account debited by 250", time)?.amount ?: 0.0, 0.0)
+        assertNull(SmsParser.parse("Received Rs.1000.00 in your account", time))
+        assertNull(SmsParser.parse("OTP for payment Rs.1000.00", time))
+    }
+    @Test fun parsesKotakSentWithNamedRecipient() {
+        val message = "Sent Rs.1.00 from Kotak Bank A/c X1234 to TEST KAMAT on 21-12-26. UPI Ref 123456789012. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud"
+        assertEquals(
+            com.example.spendra.detection.Debit("TEST KAMAT", 1.0, "2026-12-21"),
+            SmsParser.parse(message, 1769904000000L)
+        )
+    }
+    @Test fun parsesKotakSentAndSkipsReceived() {
+        val time = 1769904000000L
+        val sent = "Sent Rs.1000.00 from Kotak Bank A/c X1234 to 9999999999@ptyes on 21-12-26. UPI Ref 123456789012. Not done by you? Tap https\\://kotak.bank.in/KBANKT/Fraud"
+        val received = "Received Rs.1.00 from TEST USER in your Kotak811 a/c XX1234 on 21-Dec-26. UPI ref no. 123456789012. View balance: https\\://kotk.in/example -Kotak"
+        assertEquals(
+            com.example.spendra.detection.Debit("9999999999@ptyes", 1000.0, "2026-12-21"),
+            SmsParser.parse(sent, time)
+        )
+        assertNull(SmsParser.parse(received, time))
+    }
+
+    @Test fun reportsWhySmsWasSkipped() {
+        val time = 1769904000000L
+        val reasons = mutableListOf<String>()
+        assertNull(SmsParser.parse("Received Rs.1.00 from TEST USER", time) { reasons.add(it) })
+        assertNull(SmsParser.parse("Sent to TEST USER", time) { reasons.add(it) })
+        assertNull(SmsParser.parse("Rs.10 debited at Cafe on 31/02/2026", time) { reasons.add(it) })
+        assertEquals(listOf("EXCLUDED_CONTENT", "NO_AMOUNT", "INVALID_DATE"), reasons)
+    }
     @Test fun parsesKotakUpiIdRecipient() {
         val message = "Sent Rs.60.00 from Kotak Bank A/c X7905 to 9319360277@ptyes on 20-12-26. UPI Ref 672004399760. Not done by you? Tap https://kotak.bank.in/KBANKT/Fraud"
         assertEquals(

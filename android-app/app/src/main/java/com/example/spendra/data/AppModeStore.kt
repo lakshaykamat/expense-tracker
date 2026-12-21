@@ -38,10 +38,10 @@ class AppModeStore @Inject constructor(@ApplicationContext context: Context) {
     private fun readMode(): AppMode {
         val saved = prefs.getString(KEY_MODE, null)
         if (saved == null) {
-            prefs.edit().putString(KEY_MODE, AppMode.LOCAL.name).commit()
-            return AppMode.LOCAL
+            prefs.edit().putString(KEY_MODE, AppMode.CLOUD.name).commit()
+            return AppMode.CLOUD
         }
-        return runCatching { AppMode.valueOf(saved) }.getOrDefault(AppMode.LOCAL)
+        return runCatching { AppMode.valueOf(saved) }.getOrDefault(AppMode.CLOUD)
     }
 
     private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
@@ -54,7 +54,7 @@ class AppModeStore @Inject constructor(@ApplicationContext context: Context) {
 
         fun initialize(context: Context) {
             val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            if (!prefs.contains(KEY_MODE)) prefs.edit().putString(KEY_MODE, AppMode.LOCAL.name).commit()
+            if (!prefs.contains(KEY_MODE)) prefs.edit().putString(KEY_MODE, AppMode.CLOUD.name).commit()
         }
     }
 }

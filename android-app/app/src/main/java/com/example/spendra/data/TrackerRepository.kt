@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.withTransaction
 import androidx.work.*
 import com.example.spendra.widget.SpendingWidget
+import com.example.spendra.detection.SmsDebugLog
+import com.example.spendra.detection.SmsOutcome
+import com.example.spendra.detection.SmsDiagnostics
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
@@ -79,6 +82,7 @@ class TrackerRepository @Inject constructor(
             if (dao.mutations(id).isEmpty()) dao.clearCache(id)
         }
         store.clear()
+        SmsDiagnostics.clear(context)
         com.example.spendra.notifications.DailySpendingReminder.cancel(context)
         _syncFailure.value = null
         SpendingWidget.render(context, null)
@@ -467,19 +471,51 @@ class TrackerRepository @Inject constructor(
         val id = store.read()?.user?.id
         if (id == null) SpendingWidget.render(context, null) else updateWidget(id)
     }
-    suspend fun captureSms(sender: String, body: String, receivedAt: Long): com.example.spendra.detection.Debit? = locked {
-        if (!com.example.spendra.BuildConfig.SMS_ENABLED) return@locked null
-        val accountId = store.read()?.user?.id ?: return@locked null
-        val prefs = context.getSharedPreferences("sms", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("enabled:$accountId", false)) return@locked null
-        val id = workspaceId(accountId)
-        val debit = com.example.spendra.detection.SmsParser.parse(body, receivedAt) ?: return@locked null
-        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
-            .digest((sender.uppercase() + "\n" + body).toByteArray()).joinToString("") { "%02x".format(it) }
-        db.withTransaction {
-            if (dao.insertSeen(SeenSms(id, fingerprint)) == -1L) null
-            else if (dao.insertCandidate(Candidate(id, fingerprint, debit.title, debit.amount, debit.date, sender)) != -1L) debit
-            else null
+    suspend fun captureSms(
+        sender: String, body: String, receivedAt: Long, onOutcome: (SmsOutcome) -> Unit
+    ): com.example.spendra.detection.Debit? {
+        fun report(outcome: SmsOutcome) {
+            SmsDebugLog.event(outcome.name)
+            onOutcome(outcome)
+        }
+        val started = System.nanoTime()
+        return locked {
+            SmsDebugLog.event("REPOSITORY_LOCK_ACQUIRED", SmsDebugLog.elapsedMs(started))
+            if (!com.example.spendra.BuildConfig.SMS_ENABLED) {
+                report(SmsOutcome.SMS_DISABLED)
+                return@locked null
+            }
+            val accountId = store.read()?.user?.id ?: run {
+                report(SmsOutcome.SIGNED_OUT)
+                return@locked null
+            }
+            val prefs = context.getSharedPreferences("sms", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("enabled:$accountId", false)) {
+                report(SmsOutcome.DETECTION_OFF)
+                return@locked null
+            }
+            val id = workspaceId(accountId)
+            val debit = com.example.spendra.detection.SmsParser.parse(body, receivedAt) {
+                report(SmsOutcome.valueOf(it))
+            } ?: return@locked null
+            // Each received SMS gets its own review item, even if its text repeats.
+            val candidateId = UUID.randomUUID().toString()
+            val saveStarted = System.nanoTime()
+            try {
+                db.withTransaction {
+                    check(dao.insertCandidate(Candidate(id, candidateId, debit.title, debit.amount, debit.date, sender)) != -1L) {
+                        "Unable to create SMS review item."
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                report(SmsOutcome.SAVE_FAILED)
+                throw e
+            }
+            report(SmsOutcome.SAVED)
+            SmsDebugLog.event("DATABASE_FINISHED", SmsDebugLog.elapsedMs(saveStarted))
+            debit
         }
     }
     suspend fun dismissCandidate(fingerprint: String) = locked {

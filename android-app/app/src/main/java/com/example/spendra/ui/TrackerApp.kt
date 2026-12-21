@@ -125,7 +125,8 @@ private val tabs = listOf(
         LaunchedEffect(review) {
             if (review) { nav.navigate("review") { launchSingleTop = true }; consumeReview() }
         }
-        val showBar = route != "data-tools" && route != "review" && route != "budget-edit" && route != "expense-search"
+        val showBar = route != "data-tools" && route != "review" && route != "budget-edit" &&
+            route != "expense-search" && route != "sms-diagnostics"
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, bottomBar = { if (showBar) TrackerNavigation(route, ::navigate) },
             floatingActionButton = {
                 if (route == "expenses") {
@@ -239,7 +240,11 @@ private val tabs = listOf(
                         }
                     }
                     composable("settings") {
-                        SettingsScreen(vm, data, session!!.user, { nav.navigate("review") }, { nav.navigate("data-tools") })
+                        SettingsScreen(vm, data, session!!.user, { nav.navigate("review") },
+                            { nav.navigate("data-tools") }, { nav.navigate("sms-diagnostics") })
+                    }
+                    composable("sms-diagnostics") {
+                        SmsDiagnosticsScreen(vm) { nav.popBackStack() }
                     }
                     composable("data-tools") { DataToolsScreen(vm, data) { nav.popBackStack() } }
                 }

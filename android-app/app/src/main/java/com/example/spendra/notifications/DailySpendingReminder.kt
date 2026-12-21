@@ -58,7 +58,7 @@ object DailySpendingReminder {
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val click = PendingIntent.getActivity(context, 2, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, "daily-spending")
-            .setSmallIcon(R.drawable.ic_notification_spending)
+            .setSmallIcon(R.drawable.ic_notification_spendra)
             .setContentTitle("Today's spending")
             .setContentText("You spent ${displayMoney(amount)} today.")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

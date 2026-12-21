@@ -28,9 +28,9 @@ The debug APK is under `app/build/outputs/apk/debug/`. Install with `adb install
 
 ## Workspaces and synchronization
 
-The app requires account creation or sign-in before opening the tracker. The session is stored with an Android Keystore AES-GCM key. Local Mode is enabled by default on new installs and upgrades. On first use, the app automatically downloads all expenses and budgets from the signed-in account into a separate Room workspace on the device when connectivity is available. Switching from cloud mode downloads the latest account data before Local Mode opens. After the initial transfer, Local Mode works offline. Local edits and imports do not enter the cloud mutation queue. Routine refreshes and update checks do not make API requests while Local Mode is active.
+The app requires account creation or sign-in before opening the tracker. The session is stored with an Android Keystore AES-GCM key. Cloud Mode is the default when no workspace mode has been saved. Users can turn on Local Mode in Settings. Switching from cloud mode downloads the latest account data before Local Mode opens. After the initial transfer, Local Mode works offline. Local edits and imports do not enter the cloud mutation queue. Routine refreshes and update checks do not make API requests while Local Mode is active.
 
-When an existing installation first opens in default Local Mode, the full account export downloads in the background once connectivity is available. Failed downloads retry automatically. Switching from cloud mode downloads the latest full account data before Local Mode opens. Switching modes never deletes either workspace. Turning Local Mode off resumes the cloud account and its pending operations. Cloud use may require connectivity. Signing out preserves local data and cloud pending changes.
+Existing installations keep their saved mode, including Local Mode if already enabled. If a local workspace still needs its initial download, it retries when connectivity is available. Switching modes never deletes either workspace. Turning Local Mode off resumes the cloud account and its pending operations. Cloud use may require connectivity. Signing out preserves local data and cloud pending changes.
 
 Cloud changes are applied locally and queued in order. Expense creations carry a stable `clientMutationId`. Deploy the backend schema's unique user/mutation index before relying on retry safety. Failed operations remain visible in Synchronization. Retry after resolving the cause, or explicitly discard pending changes. Discarding cannot undo requests already accepted by the server.
 
@@ -53,7 +53,7 @@ Installed builds must already include the update checker to show the prompt.
 
 Debug and release builds include SMS detection and its manifest permission. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
 
-The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, deduplicates locally and opens a review queue. Approved expenses are saved to the local workspace in Local Mode and use the cloud mutation queue in cloud mode. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
+The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, opens a review queue. Approved expenses are saved to the local workspace in Local Mode and use the cloud mutation queue in cloud mode. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
 
 ## Widget
 
@@ -62,3 +62,23 @@ Add the Spendra spending widget from the launcher. It reads the active workspace
 ## Known limitations
 
 SMS parsing covers a conservative subset of bank alert formats. Play approval and real bank-message testing remain necessary. The API provides no profile editing endpoint. Room data is protected by the app sandbox and device storage encryption; the database itself is not encrypted. Server-side concurrent edits have no version field, so updates use the backend's existing last-write behavior.
+
+## Debug SMS detection
+
+Install a debug build on a test phone, sign in, and enable SMS detection.
+With the phone connected, run `adb logcat -v time -s SpendraSms:D`.
+Wait for a bank SMS and compare its arrival in Messages with the log times.
+`RECEIVER_STARTED` means Android delivered the broadcast. A skip code explains
+why parsing stopped. `SAVED` means the item is ready in Review transactions.
+`NOTIFICATION_REQUESTED` means the app requested an alert. Check phone settings
+if the alert is not visible.
+
+The debug log contains status codes and elapsed times only. Release builds do
+not write these logs. If Messages itself receives the SMS late, check with the
+bank or carrier.
+
+For users without USB debugging, open **Settings → SMS diagnostics** after
+the next bank SMS. The screen shows the latest receipt time, result and
+notification status. Users can share a screenshot or clear the result. Only
+the latest time and status are stored on the device. SMS text and sender
+details are never stored in the diagnostics.

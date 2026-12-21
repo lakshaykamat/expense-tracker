@@ -40,7 +40,6 @@ interface SpendraDao {
     suspend fun candidate(account: String, fingerprint: String): Candidate?
     @Query("DELETE FROM candidate WHERE account = :account AND fingerprint = :fingerprint") suspend fun removeCandidate(account: String, fingerprint: String)
     @Query("DELETE FROM candidate WHERE account = :account") suspend fun clearCandidates(account: String)
-    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertSeen(seen: SeenSms): Long
     @Query("DELETE FROM seenSms WHERE account = :account") suspend fun clearSeen(account: String)
 }
 @Database(entities = [CacheRow::class, Mutation::class, Candidate::class, SeenSms::class], version = 3, exportSchema = false)
