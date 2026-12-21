@@ -16,13 +16,15 @@ import javax.inject.Inject
 
 data class ScreenData(val expenses: List<Expense> = emptyList(), val budget: Budget? = null,
     val profile: Profile? = null, val cached: Boolean = false, val pending: List<Mutation> = emptyList(),
-    val candidates: List<Candidate> = emptyList())
+    val candidates: List<Candidate> = emptyList(), val localMode: Boolean = true)
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
     @ApplicationContext private val context: Context) : ViewModel() {
     val session = repo.store.sessions.asStateFlow()
+    val mode = repo.modeStore.mode
+    val localMode = mode.map { it == AppMode.LOCAL }.stateIn(viewModelScope, SharingStarted.Eagerly, repo.modeStore.current() == AppMode.LOCAL)
     val month = MutableStateFlow(currentMonth())
     val busy = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
@@ -49,10 +51,29 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
             }
         }
         viewModelScope.launch {
-            combine(session.map { it?.user?.id }.distinctUntilChanged(), month, online) { id, m, network -> Triple(id, m, network) }
-                .distinctUntilChanged().collectLatest { (id, m, network) ->
+            combine(session.map { it?.user?.id }.distinctUntilChanged(), mode) { id, appMode -> id to appMode }
+                .distinctUntilChanged().collect { (id, appMode) ->
+                    if (id != null && appMode == AppMode.LOCAL) {
+                        try {
+                            if (repo.needsCloudDataDownload()) repo.requestSync()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            loadError.value = e.message ?: "Unable to prepare account data for offline use."
+                        }
+                    }
+                }
+        }
+        viewModelScope.launch {
+            combine(session.map { it?.user?.id }.distinctUntilChanged(), month, online, mode) { id, m, network, appMode ->
+                TrackerLoadState(id, m, network, appMode)
+            }.distinctUntilChanged().collectLatest { (id, m, network, appMode) ->
                     loadError.value = null
-                    if (id != null && network) {
+                    if (id != null && appMode == AppMode.LOCAL) {
+                        try { repo.loadMonth(m) }
+                        catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { loadError.value = e.message ?: "Unable to load local data." }
+                    } else if (id != null && network) {
                         repo.requestSync()
                         loadingMonth.value = true
                         try {
@@ -66,8 +87,9 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
                 }
         }
         viewModelScope.launch {
-            session.map { it?.user?.id }.distinctUntilChanged().flatMapLatest { id ->
-                if (id == null) emptyFlow() else repo.dao.observeMutations(id)
+            combine(session.map { it?.user?.id }.distinctUntilChanged(), mode) { id, appMode -> id to appMode }
+                .distinctUntilChanged().flatMapLatest { (id, appMode) ->
+                if (id == null || appMode == AppMode.LOCAL) emptyFlow() else repo.dao.observeMutations(id)
                     .map { it.isEmpty() }.distinctUntilChanged().drop(1).filter { it }
             }.collect {
                 if (online.value) {
@@ -78,18 +100,25 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
             }
         }
     }
-    val data = combine(session.map { it?.user?.id }.distinctUntilChanged(), month) { id, m -> id to m }
-        .flatMapLatest { (id, m) ->
-            if (id == null) flowOf(ScreenData())
-            else combine(repo.dao.observeCache(id), repo.dao.observeMutations(id), repo.dao.candidates(id)) { rows, pending, candidates ->
+    val data = combine(session.map { it?.user?.id }.distinctUntilChanged(), month, mode) { id, m, appMode -> Triple(id, m, appMode) }
+        .flatMapLatest { (id, m, appMode) ->
+            if (id == null) flowOf(ScreenData(localMode = appMode == AppMode.LOCAL))
+            else {
+                val workspace = repo.workspaceId(id, appMode)
+                combine(repo.dao.observeCache(workspace), repo.dao.observeMutations(workspace), repo.dao.candidates(workspace)) { rows, pending, candidates ->
                 val map = rows.associate { it.key to it.json }
                 fun <T> decode(key: String, type: java.lang.reflect.Type): T? =
                     map[key]?.let { runCatching { repo.gson.fromJson<T>(it, type) }.getOrNull() }
                 ScreenData(decode<List<Expense>>("expenses:$m", listType) ?: emptyList(),
-                    decode<Budget>("budget:$m", Budget::class.java), decode<Profile>("profile", Profile::class.java),
-                    map.containsKey("loaded:$m"), pending, candidates)
+                    decode<Budget>("budget:$m", Budget::class.java),
+                    if (appMode == AppMode.LOCAL) null else decode<Profile>("profile", Profile::class.java),
+                    map.containsKey("loaded:$m"), if (appMode == AppMode.LOCAL) emptyList() else pending,
+                    candidates, appMode == AppMode.LOCAL)
+                }
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ScreenData())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),
+            ScreenData(localMode = repo.modeStore.current() == AppMode.LOCAL))
+
     fun action(block: suspend () -> Unit) {
         if (busy.value) return
         busy.value = true; error.value = null
@@ -118,3 +147,5 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
     }
     override fun onCleared() { runCatching { connectivity.unregisterNetworkCallback(callback) }; super.onCleared() }
 }
+
+private data class TrackerLoadState(val id: String?, val month: String, val online: Boolean, val mode: AppMode)

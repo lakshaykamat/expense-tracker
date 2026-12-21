@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
             SettingsItem(
                 icon = Icons.Default.UploadFile,
                 title = "Import CSV",
+                subtitle = if (data.localMode) "Adds expenses to this device" else "Adds expenses to your cloud workspace",
                 trailingAction = {
                     IconButton(onClick = { showFormat = true }) {
                         Icon(Icons.Default.Info, "CSV format information", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -66,6 +67,7 @@ import kotlinx.coroutines.withContext
             SettingsItem(
                 icon = Icons.Default.Download,
                 title = "Export CSV",
+                subtitle = if (data.localMode) "Creates a file from local Room data" else "Downloads your cloud data",
                 onClick = { export.launch("spendra-export.csv") }
             )
         }
@@ -84,7 +86,7 @@ import kotlinx.coroutines.withContext
     }
     preview?.let { list ->
         AlertDialog(onDismissRequest = { preview = null }, title = { Text("Import expenses?") },
-            text = { Text("${list.size} validated expenses will be added to your account.") },
+            text = { Text("${list.size} validated expenses will be added to your ${if (data.localMode) "local workspace" else "cloud workspace"}.") },
             confirmButton = { TextButton(onClick = { vm.action { vm.repo.importExpenses(list); preview = null } }) { Text("Import") } },
             dismissButton = { TextButton(onClick = { preview = null }) { Text("Cancel") } })
     }

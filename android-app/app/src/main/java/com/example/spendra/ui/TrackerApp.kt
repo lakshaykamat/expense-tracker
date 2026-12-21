@@ -94,6 +94,7 @@ private val tabs = listOf(
     val error by vm.error.collectAsStateWithLifecycle()
     val loadError by vm.loadError.collectAsStateWithLifecycle()
     val syncFailure by vm.repo.syncFailure.collectAsStateWithLifecycle()
+    val syncing by vm.repo.syncing.collectAsStateWithLifecycle()
     if (session == null) {
         AuthScreen(vm, busy, error)
         return
@@ -136,8 +137,26 @@ private val tabs = listOf(
                 }
             }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                val syncError = data.pending.firstNotNullOfOrNull { it.error }
-                    ?: syncFailure?.takeIf { it.first == session?.user?.id }?.second
+                val localDataFailure = syncFailure?.takeIf { data.localMode && it.first == session?.user?.id }?.second
+                if (data.localMode && syncing) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Text("Preparing your account data for offline use…", Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                }
+                if (localDataFailure != null) {
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Couldn’t download account data · $localDataFailure", Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onErrorContainer)
+                            TextButton(onClick = { vm.repo.requestSync() }) { Text("Retry") }
+                        }
+                    }
+                }
+                val syncError = if (data.localMode) null else (
+                    data.pending.firstNotNullOfOrNull { it.error }
+                        ?: syncFailure?.takeIf { it.first == session?.user?.id }?.second
+                    )
                 if (syncError != null) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

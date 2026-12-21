@@ -7,7 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.example.spendra.data.Remote
+import com.example.spendra.data.TrackerRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,7 +24,7 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var remote: Remote
+    @Inject lateinit var repository: TrackerRepository
     private val vm: TrackerViewModel by viewModels()
     private var review by mutableStateOf(false)
     private var updateAvailable by mutableStateOf(false)
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = lightBars, navigationBarStyle = lightBars)
         lifecycleScope.launch {
             try {
-                val policy = remote.get("mobile-version/android").asJsonObject
+                val policy = repository.checkForUpdate()?.asJsonObject ?: return@launch
                 val latest = policy.get("latestVersionCode")?.asInt ?: return@launch
                 updateUrl = policy.get("updateUrl")?.takeUnless { it.isJsonNull }?.asString
                 updateAvailable = latest > BuildConfig.VERSION_CODE

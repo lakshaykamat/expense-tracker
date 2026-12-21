@@ -69,6 +69,21 @@ class TrackerLogicTest {
         val csv = "EXPENSES\ntitle,amount,date\n" + (1..101).joinToString("\n") { "Lunch,10,2026-02-01" }
         assertThrows(IllegalArgumentException::class.java) { SpendraCsv.parse(csv) }
     }
+    @Test fun parsesFullAccountExportIncludingQuotedBudgetItems() {
+        val csv = """EXPENSES
+_id,title,amount,description,category,date,createdAt,updatedAt
+expense-1,Coffee,100,,Food,2026-02-01,2026-02-01,2026-02-01
+
+BUDGETS
+_id,month,essentialItems,totalBudget,userId,createdAt,updatedAt
+budget-1,2026-02,"[{""name"":""Food"",""amount"":500}]",500,user-1,2026-02-01,2026-02-01"""
+        val parsed = SpendraCsv.parseExport(csv)
+        assertEquals("expense-1", parsed.expenses.single()._id)
+        assertEquals("budget-1", parsed.budgets.single()._id)
+        assertEquals("Food", parsed.budgets.single().essentialItems.single().name)
+        assertEquals(500.0, parsed.budgets.single().limit, 0.0)
+        assertEquals(100.0, parsed.budgets.single().spentAmount, 0.0)
+    }
     @Test fun smsRequiresDebitAndRejectsPromotionsAndCredits() {
         val time = 1769904000000L
         val debit = SmsParser.parse("INR 1,250.50 debited at Cafe on 01/02/2026", time)

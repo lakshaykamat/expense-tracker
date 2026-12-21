@@ -40,7 +40,7 @@ import com.example.spendra.data.*
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeader("Budgets")
         MonthPicker(month, changeMonth)
-        if (!data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
+        if (!data.localMode && !data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
         if (budget == null) {
             Panel(contentPadding = 20.dp, spacing = 12.dp) {
                 SectionTitle("Monthly budget")

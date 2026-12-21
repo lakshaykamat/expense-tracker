@@ -32,13 +32,18 @@ class SpendingWidget : AppWidgetProvider() {
             maximumFractionDigits = 2
         }.format(value)
 
-        fun render(context: Context, amount: Double?, signedIn: Boolean = false, budgetLimit: Double? = null) {
+        fun render(context: Context, amount: Double?, signedIn: Boolean = false, budgetLimit: Double? = null,
+                   localMode: Boolean = false) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, SpendingWidget::class.java))
             if (ids.isEmpty()) return
             val views = RemoteViews(context.packageName, R.layout.spending_widget)
             views.setViewVisibility(R.id.widget_heading, if (amount != null) View.GONE else View.VISIBLE)
-            views.setTextViewText(R.id.widget_amount, amount?.let(::displayMoney) ?: if (signedIn) "Open Spendra to sync" else "Sign in to Spendra")
+            views.setTextViewText(R.id.widget_amount, amount?.let(::displayMoney) ?: when {
+                !signedIn -> "Sign in to Spendra"
+                localMode -> "Open Spendra to view"
+                else -> "Open Spendra to sync"
+            })
             views.setTextViewTextSize(R.id.widget_amount, android.util.TypedValue.COMPLEX_UNIT_SP, if (amount == null) 16f else 24f)
             val hasBudget = amount != null && budgetLimit != null
             views.setViewVisibility(R.id.widget_progress, if (hasBudget) View.VISIBLE else View.GONE)

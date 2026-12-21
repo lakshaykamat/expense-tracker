@@ -8,6 +8,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.example.spendra.data.CacheRow
+import com.example.spendra.data.Candidate
+import com.example.spendra.data.AppMode
+import com.example.spendra.data.AppModeStore
+import com.example.spendra.data.ExpenseInput
+import com.example.spendra.data.EssentialItem
 import com.example.spendra.data.Mutation
 import com.example.spendra.data.SpendraDb
 import com.example.spendra.data.Profile
@@ -69,6 +74,7 @@ class OfflineQueueTest {
         }
         val gson = Gson()
         val store = SessionStore(context, gson)
+        val mode = AppModeStore(context).also { it.set(AppMode.CLOUD) }
         val server = MockWebServer()
         server.start()
         try {
@@ -76,7 +82,7 @@ class OfflineQueueTest {
             val api = Retrofit.Builder().baseUrl(server.url("/"))
                 .addConverterFactory(GsonConverterFactory.create(gson)).build().create(SpendraApi::class.java)
             val dao = db.dao()
-            val repo = TrackerRepository(context, db, dao, store, Remote(api, gson), gson)
+            val repo = TrackerRepository(context, db, dao, store, mode, Remote(api, gson), gson)
             val body = """{"title":"Lunch","amount":50,"description":"","category":"Food","date":"2026-02-01","source":"mobile_manual","clientMutationId":"test-mutation"}"""
             dao.put(Mutation("create", "test-account", "expense-create", "local-1", "2026-02", body, 1))
             dao.put(Mutation("edit", "test-account", "expense-update", "local-1", "2026-02", body, 2))
@@ -99,6 +105,100 @@ class OfflineQueueTest {
         } finally {
             server.shutdown()
             context.getSharedPreferences("secure_session", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test fun localModeKeepsTrackerChangesOutOfCloudQueueAndNetwork() = runBlocking {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(base) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                base.getSharedPreferences("local-mode-test-$name", mode)
+            override fun getPackageName() = "com.example.spendra.localtest"
+        }
+        val gson = Gson()
+        val store = SessionStore(context, gson)
+        store.write(Session("access", "refresh", Profile("local-test-account", "test@example.com")))
+        val mode = AppModeStore(context)
+        assertEquals(AppMode.LOCAL, mode.current())
+        val server = MockWebServer()
+        server.start()
+        try {
+            val api = Retrofit.Builder().baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create(gson)).build().create(SpendraApi::class.java)
+            val repo = TrackerRepository(context, db, db.dao(), store, mode, Remote(api, gson), gson)
+            val month = "2026-02"
+            repo.saveExpense(ExpenseInput("Lunch", 50.0, "", "Food", "$month-01"))
+            repo.saveBudget(month, listOf(EssentialItem("Food", 500.0, "Food")), null)
+
+            val workspace = repo.workspaceId("local-test-account")
+            assertTrue(workspace.startsWith("local-"))
+            assertTrue(db.dao().mutations("local-test-account").isEmpty())
+            assertTrue(db.dao().mutations(workspace).isEmpty())
+            assertEquals(1, gson.fromJson<List<com.example.spendra.data.Expense>>(
+                db.dao().cache(workspace, "expenses:$month")!!.json,
+                object : com.google.gson.reflect.TypeToken<List<com.example.spendra.data.Expense>>() {}.type
+            ).size)
+
+            db.dao().insertCandidate(Candidate(workspace, "fingerprint", "Coffee", 25.0, "$month-02", "BANK"))
+            repo.approveCandidate("fingerprint", ExpenseInput("Coffee", 25.0, "", "Food", "$month-02"))
+
+            assertTrue(repo.sync())
+            assertNull(repo.checkForUpdate())
+            repo.loadMonth(month)
+            repo.profile()
+            val csv = repo.export()
+            assertTrue(csv.contains("Lunch"))
+            assertTrue(csv.contains("Coffee"))
+            assertTrue(csv.contains("BUDGETS"))
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun turningOnLocalModeDownloadsTheCompleteCloudExport() = runBlocking {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(base) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                base.getSharedPreferences("cloud-copy-test-$name", mode)
+            override fun getPackageName() = "com.example.spendra.copytest"
+        }
+        val gson = Gson()
+        val store = SessionStore(context, gson)
+        store.write(Session("access", "refresh", Profile("copy-test-account", "test@example.com")))
+        val mode = AppModeStore(context).also { it.set(AppMode.CLOUD) }
+        val server = MockWebServer()
+        server.start()
+        try {
+            val csv = """EXPENSES
+_id,title,amount,description,category,date,createdAt,updatedAt
+expense-1,Coffee,100,,Food,2026-02-01,2026-02-01,2026-02-01
+
+BUDGETS
+_id,month,essentialItems,totalBudget,userId,createdAt,updatedAt
+budget-1,2026-02,"[{""name"":""Food"",""amount"":500}]",500,copy-test-account,2026-02-01,2026-02-01"""
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/csv").setBody(csv))
+            val api = Retrofit.Builder().baseUrl(server.url("/"))
+                .addConverterFactory(GsonConverterFactory.create(gson)).build().create(SpendraApi::class.java)
+            val repo = TrackerRepository(context, db, db.dao(), store, mode, Remote(api, gson), gson)
+
+            repo.setMode(AppMode.LOCAL)
+
+            assertEquals(AppMode.LOCAL, mode.current())
+            val workspace = repo.workspaceId("copy-test-account")
+            val expenses = gson.fromJson<List<com.example.spendra.data.Expense>>(
+                db.dao().cache(workspace, "expenses:2026-02")!!.json,
+                object : com.google.gson.reflect.TypeToken<List<com.example.spendra.data.Expense>>() {}.type
+            )
+            assertEquals(listOf("expense-1"), expenses.map { it._id })
+            assertEquals(500.0, gson.fromJson<com.example.spendra.data.Budget>(
+                db.dao().cache(workspace, "budget:2026-02")!!.json,
+                com.example.spendra.data.Budget::class.java
+            ).limit, 0.0)
+            assertTrue(db.dao().mutations("copy-test-account").isEmpty())
+            assertEquals("/users/export/csv", server.takeRequest().path)
+        } finally {
+            server.shutdown()
         }
     }
 }

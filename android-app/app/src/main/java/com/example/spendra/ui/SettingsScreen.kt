@@ -33,8 +33,11 @@ import com.example.spendra.data.*
     val context = LocalContext.current
     val enabled by vm.smsEnabled.collectAsStateWithLifecycle()
     val syncing by vm.repo.syncing.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val actionError by vm.error.collectAsStateWithLifecycle()
     var smsDialog by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
+    var requestedMode by remember { mutableStateOf<AppMode?>(null) }
 
     var logout by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -57,24 +60,49 @@ import com.example.spendra.data.*
     var syncDetails by remember { mutableStateOf(false) }
     Page {
         PageHeader("Settings")
+        SettingsSection("Workspace") {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .toggleable(value = data.localMode, onValueChange = { enabled ->
+                        requestedMode = if (enabled) AppMode.LOCAL else AppMode.CLOUD
+                    }).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingsIcon(Icons.Default.PhoneAndroid)
+                Column(Modifier.weight(1f)) {
+                    Text("Local Mode", style = MaterialTheme.typography.titleSmall)
+                    MutedText(if (data.localMode) "Expenses and budgets stay on this device" else "Uses your cloud workspace and sync queue")
+                }
+                Switch(checked = data.localMode, onCheckedChange = null)
+            }
+        }
         SettingsSection("Account") {
-            SettingsItem(
-                icon = Icons.Default.Person,
-                title = "Personal details",
-                subtitle = data.profile?.email ?: user.email,
-                onClick = { accountDetails = true }
-            )
+            if (data.localMode) {
+                SettingsItem(
+                    icon = Icons.Default.PhoneAndroid,
+                    title = "Local workspace",
+                    subtitle = "Stored on this device",
+                    onClick = {}
+                )
+            } else SettingsItem(
+                    icon = Icons.Default.Person,
+                    title = "Personal details",
+                    subtitle = data.profile?.email ?: user.email,
+                    onClick = { accountDetails = true }
+                )
         }
         SettingsSection("Preferences") {
             DailyReminderSetting()
         }
         SettingsSection("Data") {
-            SettingsItem(
-                icon = Icons.Default.Sync,
-                title = if (syncing) "Syncing" else "Synchronization",
-                onClick = { syncDetails = true }
-            )
-            SettingsDivider()
+            if (!data.localMode) {
+                SettingsItem(
+                    icon = Icons.Default.Sync,
+                    title = if (syncing) "Syncing" else "Synchronization",
+                    onClick = { syncDetails = true }
+                )
+                SettingsDivider()
+            }
             SettingsItem(
                 icon = Icons.Default.ImportExport,
                 title = "CSV import / export",
@@ -126,7 +154,7 @@ import com.example.spendra.data.*
             data.profile?.createdAt?.let { Text("Joined ${it.take(10)}") }
             data.profile?.lastLoginAt?.let { Text("Last sign in ${it.take(10)}") }
         } }, confirmButton = { TextButton(onClick = { accountDetails = false }) { Text("Close") } })
-    if (syncDetails) AlertDialog(onDismissRequest = { syncDetails = false }, title = { Text("Synchronization") },
+    if (syncDetails && !data.localMode) AlertDialog(onDismissRequest = { syncDetails = false }, title = { Text("Synchronization") },
         text = { Column {
             Text(if (data.pending.isEmpty()) "No pending changes" else "${data.pending.size} pending changes")
             data.pending.filter { it.error != null }.forEach { Notice("${it.kind} · ${it.error}") }
@@ -149,7 +177,28 @@ import com.example.spendra.data.*
     if (discard) Confirm("Discard pending changes?", "Local unsynced changes will be removed. This cannot undo changes already sent to the server.", { discard = false }) {
         vm.action { vm.repo.discard(); discard = false; vm.repo.loadMonth(vm.month.value) }
     }
-    if (logout) Confirm("Sign out?", "Pending changes stay on this device for this account until you sign in again.", { logout = false }) {
+    requestedMode?.let { next ->
+        val enteringLocal = next == AppMode.LOCAL
+        AlertDialog(
+            onDismissRequest = { if (!busy) requestedMode = null },
+            title = { Text(if (enteringLocal) "Turn on Local Mode?" else "Use cloud workspace?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (enteringLocal)
+                    "Spendra will download all expenses and budgets from your online account before switching. An internet connection is required. Your online account won’t change, and future Local Mode edits stay on this device."
+                else
+                    "Your online account and its pending changes will resume. Data created in Local Mode stays on this device and won’t be uploaded automatically. Cloud use may require an internet connection.")
+                actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = { TextButton(enabled = !busy, onClick = {
+                vm.action {
+                    vm.repo.setMode(next)
+                    requestedMode = null
+                }
+            }) { Text(if (busy) "Applying…" else if (enteringLocal) "Turn on Local Mode" else "Use cloud") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { requestedMode = null }) { Text("Cancel") } }
+        )
+    }
+    if (logout) Confirm("Sign out?", "Local data and cloud pending changes stay on this device. Signing in again requires an internet connection.", { logout = false }) {
         vm.action { vm.repo.logout(); logout = false }
     }
 

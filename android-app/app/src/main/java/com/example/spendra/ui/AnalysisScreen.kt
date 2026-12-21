@@ -26,8 +26,8 @@ import java.text.DecimalFormat
     Page {
         PageHeader("Insights")
         MonthPicker(month, change)
-        if (!data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
-        if (data.cached || data.expenses.isNotEmpty()) {
+        if (!data.localMode && !data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
+        if (data.localMode || data.cached || data.expenses.isNotEmpty()) {
             Summary(analysis.total, data.budget, showUsageColor = true, tintTrack = true)
             if (analysis.total > 0) {
                 SectionTitle("Weekly spending")

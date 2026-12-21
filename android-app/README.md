@@ -26,19 +26,21 @@ For the Android emulator, use `-PspendraApiUrl=http://10.0.2.2:8000/` to reach a
 
 The debug APK is under `app/build/outputs/apk/debug/`. Install with `adb install -r <apk>`. The project uses the Gradle wrapper and requires access to Google Maven and Maven Central.
 
-## Data and synchronization
+## Workspaces and synchronization
 
-The app stores the session with an Android Keystore AES-GCM key. Room holds account-scoped cached months, profiles, pending operations and SMS review candidates. WorkManager retries when connectivity returns. Existing sessions can open cached months offline. A month must have been loaded before it can be viewed offline.
+The app requires account creation or sign-in before opening the tracker. The session is stored with an Android Keystore AES-GCM key. Local Mode is enabled by default on new installs and upgrades. On first use, the app automatically downloads all expenses and budgets from the signed-in account into a separate Room workspace on the device when connectivity is available. Switching from cloud mode downloads the latest account data before Local Mode opens. After the initial transfer, Local Mode works offline. Local edits and imports do not enter the cloud mutation queue. Routine refreshes and update checks do not make API requests while Local Mode is active.
 
-Changes are applied locally and queued in order. Expense creations carry a stable `clientMutationId`. Deploy the backend schema's unique user/mutation index before relying on retry safety. A failed operation remains visible in Profile. Retry after resolving the cause, or explicitly discard pending changes. Discarding cannot undo requests already accepted by the server. Signing out preserves pending data for the same account and clears the widget. Signing back into that account resumes synchronization.
+When an existing installation first opens in default Local Mode, the full account export downloads in the background once connectivity is available. Failed downloads retry automatically. Switching from cloud mode downloads the latest full account data before Local Mode opens. Switching modes never deletes either workspace. Turning Local Mode off resumes the cloud account and its pending operations. Cloud use may require connectivity. Signing out preserves local data and cloud pending changes.
 
-CSV export uses the authenticated `/users/export/csv` endpoint. Import accepts the EXPENSES section of Spendra exports, validates all rows and limits each import to 100 expenses. Imported records use the same idempotent queue.
+Cloud changes are applied locally and queued in order. Expense creations carry a stable `clientMutationId`. Deploy the backend schema's unique user/mutation index before relying on retry safety. Failed operations remain visible in Synchronization. Retry after resolving the cause, or explicitly discard pending changes. Discarding cannot undo requests already accepted by the server.
+
+CSV export uses local Room data in Local Mode and the authenticated `/users/export/csv` endpoint in cloud mode. Import accepts the EXPENSES section of Spendra exports, validates all rows and limits each import to 100 expenses. Imported records are stored locally in Local Mode and use the mutation queue in cloud mode.
 
 The profile API exposes read-only account information. No profile update endpoint exists in the current backend. Budget amounts are calculated from essential items.
 
 ## Android update notifications
 
-The app checks `GET mobile-version/android` on startup. Set
+In cloud mode, the app checks `GET mobile-version/android` on startup. Set
 `ANDROID_LATEST_VERSION_CODE` on the API deployment to the published Android
 version code and `ANDROID_UPDATE_URL` to the HTTPS page where users can
 download the update. The default latest code is 2. The prompt is dismissible
@@ -51,12 +53,12 @@ Installed builds must already include the update checker to show the prompt.
 
 Debug and release builds include SMS detection and its manifest permission. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
 
-The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, deduplicates locally and opens a review queue. Only approved expense fields are sent to the API. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
+The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, deduplicates locally and opens a review queue. Approved expenses are saved to the local workspace in Local Mode and use the cloud mutation queue in cloud mode. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
 
 ## Widget
 
-Add the Spendra spending widget from the launcher. It uses the signed-in account's cached current-month expenses and clears the displayed amount on sign-out. Android controls periodic widget refresh timing.
+Add the Spendra spending widget from the launcher. It reads the active workspace's current-month expenses and clears the displayed amount on sign-out. Android controls periodic widget refresh timing.
 
 ## Known limitations
 
-SMS parsing covers a conservative subset of bank alert formats. Play approval and real bank-message testing remain necessary. The API provides no profile editing endpoint. Offline views are limited to locally cached data. Room data is protected by the app sandbox and device storage encryption; the database itself is not encrypted. Server-side concurrent edits have no version field, so updates use the backend's existing last-write behavior.
+SMS parsing covers a conservative subset of bank alert formats. Play approval and real bank-message testing remain necessary. The API provides no profile editing endpoint. Room data is protected by the app sandbox and device storage encryption; the database itself is not encrypted. Server-side concurrent edits have no version field, so updates use the backend's existing last-write behavior.

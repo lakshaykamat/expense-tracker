@@ -58,8 +58,8 @@ import kotlinx.coroutines.flow.collect
         IconButton(onClick = search) { Icon(Icons.Default.Search, "Search expenses") }
         }
         MonthPicker(month, changeMonth)
-        if (!data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
-        if (data.cached || data.expenses.isNotEmpty()) Summary(spent, data.budget, showUsageColor = true, tintTrack = true)
+        if (!data.localMode && !data.cached) Notice("Monthly data is incomplete. Connect to refresh.")
+        if (data.localMode || data.cached || data.expenses.isNotEmpty()) Summary(spent, data.budget, showUsageColor = true, tintTrack = true)
         if (data.candidates.isNotEmpty()) {
             Surface(Modifier.fillMaxWidth().clickable(onClick = review),
                 color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
