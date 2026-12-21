@@ -46,3 +46,6 @@ skills-lock.json
 landing/dist/
 landing/preview-*.png
 .idea/
+
+# Local Android release signing credentials
+/.spendra-signing/
