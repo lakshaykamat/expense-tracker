@@ -22,7 +22,7 @@ export class ExpensesCrudService {
   constructor(private readonly repository: ExpensesRepository) {}
 
   async create(
-    dto: { title: string; amount: number; description?: string; category?: string; date?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; clientMutationId?: string },
+    dto: { title: string; amount: number; description?: string; category?: string; date?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe'; clientMutationId?: string },
     userId: string,
   ) {
     if (!isValidObjectId(userId)) throw new BadRequestException('Invalid user ID format');
@@ -54,8 +54,8 @@ export class ExpensesCrudService {
   }
 
   private returnIdempotentResult(
-    existing: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; date: Date | string },
-    dto: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms'; date?: string },
+    existing: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe'; date: Date | string },
+    dto: { title: string; amount: number; description?: string; category?: string; source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe'; date?: string },
   ) {
     const matches = existing.title === dto.title.trim()
       && Number(existing.amount) === dto.amount

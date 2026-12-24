@@ -292,7 +292,7 @@ Authorization: Bearer <access_token>
 - `description` (string, optional)
 - `category` (string, optional)
 - `date` (string, optional) - defaults to current date
-- `source` (`web`, `mobile_manual`, or `mobile_sms`, optional) - origin of the expense. The web client sends `web`; mobile sends `mobile_manual` for manual entries and `mobile_sms` for reviewed SMS entries. Records without this field are legacy records. Do not include message text, sender IDs, account hints, or local fingerprints in the request.
+- `source` (`web`, `mobile_manual`, `mobile_sms`, or `mobile_upi_phonepe`, optional) - origin of the expense. The web client sends `web`; mobile sends `mobile_manual` for manual entries, `mobile_sms` for reviewed SMS entries, and `mobile_upi_phonepe` for supported on-device PhonePe detections. Records without this field are legacy records. Do not include message text, sender IDs, account hints, or local fingerprints in the request.
 - `clientMutationId` (string, optional) - stable opaque key for safely retrying a create after an uncertain network result.
 
 The server scopes `clientMutationId` to the authenticated user and returns the original expense when the same key and expense data are received again. Reusing a key with different expense data returns `409 Conflict`. Clients should use a new key for each distinct expense and must not put message content or other personal data in this field. The database unique index for `(userId, clientMutationId)` must be present before enabling automatic create retries in production.

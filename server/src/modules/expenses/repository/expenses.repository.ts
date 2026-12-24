@@ -36,7 +36,7 @@ export class ExpensesRepository {
     amount: number;
     description?: string;
     category?: string;
-    source?: 'web' | 'mobile_manual' | 'mobile_sms';
+    source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe';
     date: Date;
     clientMutationId?: string;
   }) {

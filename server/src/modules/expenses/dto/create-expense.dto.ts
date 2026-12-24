@@ -44,8 +44,8 @@ export class CreateExpenseDto {
   date?: string;
 
   @IsOptional()
-  @IsIn(['web', 'mobile_manual', 'mobile_sms'])
-  source?: 'web' | 'mobile_manual' | 'mobile_sms';
+  @IsIn(['web', 'mobile_manual', 'mobile_sms', 'mobile_upi_phonepe'])
+  source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe';
 
   @IsOptional()
   @IsString()

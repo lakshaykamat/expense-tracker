@@ -17,8 +17,8 @@ export class Expense {
   @Prop({ required: false })
   category?: string;
 
-  @Prop({ required: false, enum: ['web', 'mobile_manual', 'mobile_sms'] })
-  source?: 'web' | 'mobile_manual' | 'mobile_sms';
+  @Prop({ required: false, enum: ['web', 'mobile_manual', 'mobile_sms', 'mobile_upi_phonepe'] })
+  source?: 'web' | 'mobile_manual' | 'mobile_sms' | 'mobile_upi_phonepe';
 
   @Prop({ required: true })
   date: Date;
