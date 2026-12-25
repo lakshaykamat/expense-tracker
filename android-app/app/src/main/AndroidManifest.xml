@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:name=".SpendraApp" android:allowBackup="false" android:label="Spendra"
+    <application android:name=".SpendraApp" android:allowBackup="false" android:appCategory="productivity" android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Spendra"
         android:usesCleartextTraffic="${cleartext}">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">

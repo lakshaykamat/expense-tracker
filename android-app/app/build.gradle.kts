@@ -6,14 +6,15 @@ plugins {
 }
 val apiUrl = providers.gradleProperty("spendraApiUrl").orElse("https://busty-expense-tracker-api.vercel.app/").get().trimEnd('/') + "/"
 android {
-    namespace = "com.example.spendra"
+    namespace = "app.vercel.yourspendra"
     compileSdk { version = release(37) }
     defaultConfig {
+        // Keep the application ID from published 1.x builds so Android can update them in place.
         applicationId = "com.example.spendra"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        targetSdk = 36
+        versionCode = 5
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
         manifestPlaceholders["cleartext"] = "false"
@@ -21,10 +22,10 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders["cleartext"] = "true"
-            buildConfigField("boolean", "SMS_ENABLED", "true")
+            buildConfigField("boolean", "SMS_ENABLED", "false")
         }
         release {
-            buildConfigField("boolean", "SMS_ENABLED", "true")
+            buildConfigField("boolean", "SMS_ENABLED", "false")
         }
     }
     compileOptions {
@@ -32,10 +33,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
-    sourceSets {
-        getByName("debug").manifest.srcFile("src/sms/AndroidManifest.xml")
-        getByName("release").manifest.srcFile("src/sms/AndroidManifest.xml")
-    }
 }
 kotlin {
     compilerOptions {

@@ -1,105 +1,99 @@
-# Spendra for Android
+![Spendra for Android — Know where your money goes](docs/images/spendra-readme-banner.svg)
 
-Native Kotlin and Jetpack Compose client for the existing Spendra NestJS API.
+![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white) ![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white) ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white) ![Android 10+](https://img.shields.io/badge/Minimum%20Android-10-34A853)
 
-## Setup
+---
 
-1. Install Android Studio with Android SDK Platform 37 and the Android SDK Platform Tools. Use JDK 25 for Gradle, as selected by the checked-in daemon JVM configuration.
-2. Open `android-app/` in Android Studio and sync Gradle.
-3. The app defaults to the hosted API. For local development, start the NestJS API from `server/` using its documented configuration and a running MongoDB instance.
-4. Run the app on an emulator or device.
+Spendra is the Android app in the Expense Tracker project. It works with the existing NestJS API for cloud sync and also offers a local workspace for offline tracking. The app is built with Kotlin and Jetpack Compose.
 
-The default API URL is `https://busty-expense-tracker-api.vercel.app/`. Override it with the Gradle property `spendraApiUrl` for local development, for example
+> **Project status:** Active development. PhonePe payment detection depends on PhonePe screen content and Android accessibility settings; test it on your device before relying on it. Paytm and Google Pay support is coming soon.
+
+## What you can do
+
+- Track expenses and monthly budgets, including essential items.
+- Choose cloud sync or a local workspace that works offline after setup.
+- Review supported completed PhonePe payments before saving them.
+- Import and export Spendra expense CSV files.
+- See current-month spending in a home-screen widget.
+- Keep sessions in Android Keystore protected storage.
+
+## Payment review flow
+
+Detected transactions are only suggestions. Spendra queues a candidate for review; you confirm or edit it before it becomes an expense.
+
+<p align="center">
+  <img src="docs/images/payment-review-flow.svg" alt="A completed PhonePe payment is checked on-device, added to Review, and confirmed by the user before saving as an expense" width="760" />
+</p>
+
+## Get started
+
+### Requirements
+
+- Android Studio and Android SDK Platform 37
+- JDK 25 for the Gradle daemon
+- Android device or emulator running Android 10 (API 29) or newer
+- Google Maven and Maven Central access for the first Gradle sync
+
+Open `android-app/` in Android Studio, sync Gradle, then run the `app` configuration on a device or emulator.
+
+### Build and run
 
 ```powershell
-.\gradlew.bat :app:assembleDebug -PspendraApiUrl=http://192.168.1.20:8000/
+./gradlew.bat :app:assembleDebug
 ```
 
-For the Android emulator, use `-PspendraApiUrl=http://10.0.2.2:8000/` to reach a local API. For a USB-connected device, run `adb reverse tcp:8000 tcp:8000` and use `-PspendraApiUrl=http://127.0.0.1:8000/`. A physical device must be able to reach the API. Release builds require an HTTPS URL. The default is the hosted API. An override can be supplied as `-PspendraApiUrl=https://api.example.com/`. URLs are public build configuration and must never contain credentials. Cleartext is enabled only for debug builds.
-
-## Build and test
+The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. Install it with:
 
 ```powershell
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
-.\gradlew.bat :app:connectedDebugAndroidTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug APK is under `app/build/outputs/apk/debug/`. Install with `adb install -r <apk>`. The project uses the Gradle wrapper and requires access to Google Maven and Maven Central.
+The app uses the configured hosted API by default. To point a debug build at a locally running API, pass a device-reachable URL:
 
-## Workspaces and synchronization
+```powershell
+# Android emulator
+./gradlew.bat :app:assembleDebug -PspendraApiUrl=http://10.0.2.2:8000/
 
-The app requires account creation or sign-in before opening the tracker. The session is stored with an Android Keystore AES-GCM key. Cloud Mode is the default when no workspace mode has been saved. Users can turn on Local Mode in Settings. Switching from cloud mode downloads the latest account data before Local Mode opens. After the initial transfer, Local Mode works offline. Local edits and imports do not enter the cloud mutation queue. Routine refreshes and update checks do not make API requests while Local Mode is active.
+# USB-connected device, after adb reverse tcp:8000 tcp:8000
+./gradlew.bat :app:assembleDebug -PspendraApiUrl=http://127.0.0.1:8000/
+```
 
-Existing installations keep their saved mode, including Local Mode if already enabled. If a local workspace still needs its initial download, it retries when connectivity is available. Switching modes never deletes either workspace. Turning Local Mode off resumes the cloud account and its pending operations. Cloud use may require connectivity. Signing out preserves local data and cloud pending changes.
+For a physical device on Wi-Fi, use the development machine's LAN address. Release builds require HTTPS. API URLs are public build configuration; never put credentials in them.
 
-Cloud changes are applied locally and queued in order. Expense creations carry a stable `clientMutationId`. Deploy the backend schema's unique user/mutation index before relying on retry safety. Failed operations remain visible in Synchronization. Retry after resolving the cause, or explicitly discard pending changes. Discarding cannot undo requests already accepted by the server.
+## How workspaces behave
 
-CSV export uses local Room data in Local Mode and the authenticated `/users/export/csv` endpoint in cloud mode. Import accepts the EXPENSES section of Spendra exports, validates all rows and limits each import to 100 expenses. Imported records are stored locally in Local Mode and use the mutation queue in cloud mode.
+Cloud Mode is the default for a new install and uses the existing authenticated API. Local Mode stores expenses on the device and works offline after its initial transfer. Switching modes does not delete either workspace. Cloud changes are applied locally and queued for synchronization; failed operations stay visible in Synchronization so they can be retried or discarded.
 
-The profile API exposes read-only account information. No profile update endpoint exists in the current backend. Budget amounts are calculated from essential items.
+CSV import accepts the `EXPENSES` section of a Spendra export and validates the complete file before importing, with a limit of 100 expenses per import. Export reads local data in Local Mode and the API in Cloud Mode. The current API exposes profile details as read-only, and budget totals are calculated from essential items.
 
-## Android update notifications
+## PhonePe payment detection
 
-In cloud mode, the app checks `GET mobile-version/android` on startup. Set
-`ANDROID_LATEST_VERSION_CODE` on the API deployment to the published Android
-version code and `ANDROID_UPDATE_URL` to the HTTPS page where users can
-download the update. The default latest code is 2. The prompt is dismissible
-and unavailable checks do not block offline use. Increase `versionCode` for
-each release and publish the update before raising the server value.
+PhonePe is the currently supported payment app. Paytm and Google Pay are coming soon. Detection is opt-in and reads supported completed outgoing payment screens directly in PhonePe on this device. It adds the payee, amount, and displayed date to Review; you confirm or edit each item before it becomes an expense. PhonePe screen text is checked on-device and is not stored or uploaded. The v2 release no longer registers the SMS receiver or declares SMS permissions.
 
-Installed builds must already include the update checker to show the prompt.
+PhonePe detection uses Android's AccessibilityService after a separate in-app disclosure and the user enabling Spendra in Android Accessibility settings. Only complete, clearly outgoing success screens are queued for review. Manual entry remains available when detection is off.
 
-## SMS detection
+PhonePe screen structures can change between app versions. Verify detection on supported devices before release. Google Play requires an Accessibility API declaration and prominent disclosure with affirmative consent for this non-accessibility use; check the current [Accessibility API policy](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en) before distribution.
 
-Debug and release builds include SMS detection and its manifest permission. Google Play restricts SMS permissions. SMS-based money management may qualify for an exception subject to declaration and review. Review the current [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10208820) and [Android guidance](https://developer.android.com/guide/topics/permissions/default-handlers) before distribution.
+## Development
 
-The user must explicitly opt in and grant RECEIVE_SMS. Incoming messages are checked locally for debit content without a sender allowlist. Notifications also require permission on Android 13 and later. The receiver parses supported INR debit alerts on-device, rejects common promotional and credit messages, opens a review queue. Approved expenses are saved to the local workspace in Local Mode and use the cloud mutation queue in cloud mode. Raw message text and sender IDs are never uploaded. Detection can be paused in Settings. Manual entry remains available without permission.
+Useful project locations:
 
-## Widget
+| Path | Purpose |
+| --- | --- |
+| `app/src/main/java/app/vercel/yourspendra/ui/` | Compose screens and UI components |
+| `app/src/main/java/app/vercel/yourspendra/data/` | API, local database, and repository |
+| `app/src/main/java/app/vercel/yourspendra/detection/` | Payment app detection and parsing |
+| `app/src/main/res/` | App icon, strings, and Android resources |
+| `docs/images/` | README diagrams and project visuals |
 
-Add the Spendra spending widget from the launcher. It reads the active workspace's current-month expenses and clears the displayed amount on sign-out. Android controls periodic widget refresh timing.
+The app is part of the [Expense Tracker monorepo](../README.md). The API reference and backend setup live in `../server/API.md` and `../server/README.md`.
 
-## Known limitations
+## Diagnostics
 
-SMS parsing covers a conservative subset of bank alert formats. Play approval and real bank-message testing remain necessary. The API provides no profile editing endpoint. Room data is protected by the app sandbox and device storage encryption; the database itself is not encrypted. Server-side concurrent edits have no version field, so updates use the backend's existing last-write behavior.
+Settings → Payment apps shows the latest PhonePe detection result and time. Diagnostics contain status information only; payment screen text is not retained.
 
-## Debug SMS detection
+## Contributing
 
-Install a debug build on a test phone, sign in, and enable SMS detection.
-With the phone connected, run `adb logcat -v time -s SpendraSms:D`.
-Wait for a bank SMS and compare its arrival in Messages with the log times.
-`RECEIVER_STARTED` means Android delivered the broadcast. A skip code explains
-why parsing stopped. `SAVED` means the item is ready in Review transactions.
-`NOTIFICATION_REQUESTED` means the app requested an alert. Check phone settings
-if the alert is not visible.
+Bug reports, device compatibility notes, and pull requests are welcome. Please include Android version, device model, and the steps to reproduce an issue. Never attach real bank messages, payment screenshots, access tokens, or other personal financial data; use synthetic examples instead.
 
-The debug log contains status codes and elapsed times only. Release builds do
-not write these logs. If Messages itself receives the SMS late, check with the
-bank or carrier.
-
-For users without USB debugging, open **Settings → SMS diagnostics** after
-the next bank SMS. The screen shows the latest receipt time, result and
-notification status. Users can share a screenshot or clear the result. Only
-the latest time and status are stored on the device. SMS text and sender
-details are never stored in the diagnostics.
-
-## UPI payment detection
-
-UPI detection is a separate opt-in Android AccessibilityService for PhonePe. It
-does not use SMS permissions. After the in-app disclosure, the user must enable
-Spendra in Android Accessibility settings. While enabled, Android exposes
-PhonePe screen text to the service; Spendra checks supported success screens
-on-device and does not retain or upload the screen text. Only a fully parsed
-outgoing payment is added to the existing Review screen. A notification opens
-Review, and the user confirms or edits the expense before it is saved. SMS and
-UPI detections use the same review notification and their settings are independent.
-
-UPI capture is available in all builds. It starts only after the user opts in
-and enables Spendra in Android Accessibility settings. Screens without a clear
-outgoing signal or complete payment details are skipped. Verify the PhonePe
-hierarchy on the target device before distribution. Google Play requires an
-Accessibility API declaration and a prominent disclosure/affirmative consent
-for non-accessibility use; review
-the current [Accessibility API policy](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en)
-and [sensitive data policy](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en)
-before distribution.
+This directory does not currently include a license file. Check the repository licensing before reusing or redistributing the code.

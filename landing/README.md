@@ -10,7 +10,7 @@ The browser requests the latest stable published release from the unauthenticate
 
 Screenshots are the updated Expenses, Budgets and Insights app captures supplied by the user, converted to WebP at 393px and 786px widths. The partial personal-document expense title in the Expenses capture was replaced with a neutral label before inclusion. The Settings capture, which contains an account email, is not distributed with the site. Branding and favicons use the existing Spendra logo.
 
-Privacy statements were checked against `android-app/README.md`, `detection/SmsReceiver.kt`, `detection/SmsParser.kt`, `data/TrackerRepository.kt`, and `data/Database.kt`. There is no separate privacy policy in this repository; the footer links to implementation-based data notes. Recheck these notes when app data behavior changes.
+Privacy statements were checked against `android-app/README.md`, the merged Android release manifest, the PhonePe accessibility service and parser, `data/TrackerRepository.kt`, and `data/Database.kt`. The v2 release does not register an SMS receiver or request SMS permissions; PhonePe detection reads supported on-screen confirmation text directly from PhonePe. There is no separate privacy policy in this repository; the footer links to implementation-based data notes. Recheck these notes when app data behavior changes.
 
 Validation performed: production build, JavaScript syntax check, and Chrome rendering at 320, 375, 768 and 1440px. All images decoded, the page had no horizontal overflow, and all three download buttons resolved to the latest published v1.2.0 APK. The responsive gallery scrolls horizontally on narrow screens.
 
