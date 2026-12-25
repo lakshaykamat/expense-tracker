@@ -6,6 +6,8 @@ import android.net.Network
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.spendra.data.*
+import com.example.spendra.detection.upi.PaymentAccessibilityService
+import com.example.spendra.detection.upi.UpiDetectionSettings
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,6 +35,8 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
     val online = MutableStateFlow(false)
     private val smsPrefs = context.getSharedPreferences("sms", Context.MODE_PRIVATE)
     val smsEnabled = MutableStateFlow(false)
+    val upiEnabled = MutableStateFlow(false)
+    val upiAccessibilityEnabled = MutableStateFlow(false)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { online.value = true }
@@ -48,6 +52,7 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
                 if (id != null && com.example.spendra.notifications.DailySpendingReminder.canNotify(context))
                     com.example.spendra.notifications.DailySpendingReminder.schedule(context)
                 smsEnabled.value = id != null && smsPrefs.getBoolean("enabled:$id", false)
+                refreshUpiSettings(id)
             }
         }
         viewModelScope.launch {
@@ -144,6 +149,18 @@ class TrackerViewModel @Inject constructor(val repo: TrackerRepository,
         val id = session.value?.user?.id ?: return
         smsPrefs.edit().putBoolean("enabled:$id", enabled).remove("senders:$id").apply()
         smsEnabled.value = enabled
+    }
+    fun configureUpi(enabled: Boolean) {
+        val id = session.value?.user?.id ?: return
+        UpiDetectionSettings.setEnabled(context, id, enabled)
+        upiEnabled.value = enabled
+        upiAccessibilityEnabled.value = UpiDetectionSettings.isAccessibilityServiceEnabled(context)
+    }
+    fun refreshUpiSettings() = refreshUpiSettings(session.value?.user?.id)
+    private fun refreshUpiSettings(id: String?) {
+        upiEnabled.value = id != null && UpiDetectionSettings.isEnabled(context, id)
+        upiAccessibilityEnabled.value = UpiDetectionSettings.isAccessibilityServiceEnabled(context)
+        PaymentAccessibilityService.refreshEnabledProviders()
     }
     override fun onCleared() { runCatching { connectivity.unregisterNetworkCallback(callback) }; super.onCleared() }
 }

@@ -17,9 +17,11 @@ data class Mutation(@PrimaryKey val id: String, val account: String, val kind: S
     val month: String, val payload: String, val order: Long, val error: String? = null)
 @Entity(primaryKeys = ["account", "fingerprint"])
 data class Candidate(val account: String, val fingerprint: String, val title: String, val amount: Double,
-    val date: String, val sender: String)
+    val date: String, val sender: String, @ColumnInfo(defaultValue = "'mobile_sms'") val source: String = "mobile_sms")
 @Entity(primaryKeys = ["account", "fingerprint"])
 data class SeenSms(val account: String, val fingerprint: String)
+@Entity(primaryKeys = ["account", "provider", "fingerprint"])
+data class SeenPayment(val account: String, val provider: String, val fingerprint: String, val createdAt: Long)
 @Dao
 interface SpendraDao {
     @Query("SELECT * FROM cacheRow WHERE account = :account") fun observeCache(account: String): Flow<List<CacheRow>>
@@ -41,8 +43,10 @@ interface SpendraDao {
     @Query("DELETE FROM candidate WHERE account = :account AND fingerprint = :fingerprint") suspend fun removeCandidate(account: String, fingerprint: String)
     @Query("DELETE FROM candidate WHERE account = :account") suspend fun clearCandidates(account: String)
     @Query("DELETE FROM seenSms WHERE account = :account") suspend fun clearSeen(account: String)
+    @Query("DELETE FROM seenPayment WHERE account = :account") suspend fun clearSeenPayments(account: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertSeenPayment(payment: SeenPayment): Long
 }
-@Database(entities = [CacheRow::class, Mutation::class, Candidate::class, SeenSms::class], version = 3, exportSchema = false)
+@Database(entities = [CacheRow::class, Mutation::class, Candidate::class, SeenSms::class, SeenPayment::class], version = 5, exportSchema = false)
 abstract class SpendraDb : RoomDatabase() { abstract fun dao(): SpendraDao }
 @Module @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -58,6 +62,14 @@ object DatabaseModule {
                     db.execSQL("INSERT INTO Candidate_new (account, fingerprint, title, amount, date, sender) SELECT account, fingerprint, title, amount, date, sender FROM Candidate")
                     db.execSQL("DROP TABLE Candidate")
                     db.execSQL("ALTER TABLE Candidate_new RENAME TO Candidate")
+                }
+            }, object : androidx.room.migration.Migration(3, 4) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE IF NOT EXISTS SeenPayment (account TEXT NOT NULL, provider TEXT NOT NULL, fingerprint TEXT NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY(account, provider, fingerprint))")
+                }
+            }, object : androidx.room.migration.Migration(4, 5) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE Candidate ADD COLUMN source TEXT NOT NULL DEFAULT 'mobile_sms'")
                 }
             }).build()
     @Provides fun dao(db: SpendraDb): SpendraDao = db.dao()

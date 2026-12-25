@@ -28,6 +28,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.spendra.BuildConfig
 import com.example.spendra.data.*
+import com.example.spendra.detection.upi.UpiDiagnostics
+import java.text.DateFormat
+import java.util.Date
 
 @Composable fun SettingsScreen(
     vm: TrackerViewModel, data: ScreenData, user: Profile,
@@ -35,16 +38,37 @@ import com.example.spendra.data.*
 ) {
     val context = LocalContext.current
     val enabled by vm.smsEnabled.collectAsStateWithLifecycle()
+    val upiEnabled by vm.upiEnabled.collectAsStateWithLifecycle()
+    val upiAccessibilityEnabled by vm.upiAccessibilityEnabled.collectAsStateWithLifecycle()
+    val upiDiagnostics = remember(context) { UpiDiagnostics.observe(context) }
+    val lastUpiDiagnostic by upiDiagnostics.collectAsStateWithLifecycle()
     val syncing by vm.repo.syncing.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val actionError by vm.error.collectAsStateWithLifecycle()
     var smsDialog by remember { mutableStateOf(false) }
+    var upiDialog by remember { mutableStateOf(false) }
+    var openAccessibilityAfterNotificationPermission by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var requestedMode by remember { mutableStateOf<AppMode?>(null) }
 
     var logout by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.refreshUpiSettings()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    fun openAccessibilitySettings() {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) vm.error.value = "Detection is enabled. Review transactions in Spendra even with notifications off."
+        if (openAccessibilityAfterNotificationPermission) {
+            openAccessibilityAfterNotificationPermission = false
+            openAccessibilitySettings()
+        }
     }
     fun enableDetection() {
         vm.configureSms(true)
@@ -144,6 +168,44 @@ import com.example.spendra.data.*
                 subtitle = "${data.candidates.size} pending review",
                 onClick = review
             )
+            SettingsDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .toggleable(
+                        value = upiEnabled,
+                        onValueChange = { requested ->
+                            if (requested) upiDialog = true else vm.configureUpi(false)
+                        },
+                    )
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingsIcon(Icons.Default.AccountBalanceWallet)
+                Column(Modifier.weight(1f)) {
+                    Text("UPI payment detection", style = MaterialTheme.typography.titleSmall)
+                    MutedText(when {
+                        !upiEnabled -> "Detect supported outgoing PhonePe payments"
+                        upiAccessibilityEnabled -> "PhonePe access is allowed"
+                        else -> "Enable Spendra in Android accessibility settings"
+                    })
+                }
+                Switch(
+                    checked = upiEnabled,
+                    onCheckedChange = null,
+                )
+            }
+            SettingsItem(
+                icon = Icons.Default.Accessibility,
+                title = "Android accessibility settings",
+                subtitle = if (upiAccessibilityEnabled) "Spendra is enabled" else "Spendra is not enabled",
+                onClick = ::openAccessibilitySettings,
+            )
+            lastUpiDiagnostic?.let { diagnostic ->
+                MutedText(
+                    "Last UPI result · ${upiDiagnosticDescription(diagnostic.status)} · " +
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(diagnostic.recordedAt)),
+                )
+            }
         }
         OutlinedButton(
             onClick = { logout = true },
@@ -183,6 +245,30 @@ import com.example.spendra.data.*
             permissions.launch(Manifest.permission.RECEIVE_SMS)
         }
     }) { Text("Allow detection") } }, dismissButton = { TextButton(onClick = { smsDialog = false }) { Text("Cancel") } })
+    if (upiDialog) AlertDialog(
+        onDismissRequest = { upiDialog = false },
+        title = { Text("Enable UPI payment detection") },
+        text = {
+            Text(
+                "Android gives Spendra access to on-screen text in PhonePe while this service is enabled. " +
+                "Spendra checks supported successful outgoing payment screens on this device and adds the payee, amount, and displayed date to Review. You choose whether to add it as an expense. " +
+                    "Screen text is processed on-device and is not stored or uploaded. You can turn detection off in Spendra or Android settings.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.configureUpi(true)
+                upiDialog = false
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    openAccessibilityAfterNotificationPermission = true
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else openAccessibilitySettings()
+            }) { Text("Continue to Android settings") }
+        },
+        dismissButton = { TextButton(onClick = { upiDialog = false }) { Text("Cancel") } },
+    )
     if (discard) Confirm("Discard pending changes?", "Local unsynced changes will be removed. This cannot undo changes already sent to the server.", { discard = false }) {
         vm.action { vm.repo.discard(); discard = false; vm.repo.loadMonth(vm.month.value) }
     }
@@ -211,6 +297,32 @@ import com.example.spendra.data.*
         vm.action { vm.repo.logout(); logout = false }
     }
 
+}
+
+private fun upiDiagnosticDescription(status: String): String = when (status) {
+    "NOT_PAYMENT" -> "not a completed payment screen"
+    "NOT_OUTGOING" -> "outgoing payment could not be confirmed"
+    "MISSING_AMOUNT" -> "amount not found"
+    "AMBIGUOUS_AMOUNT" -> "more than one amount found"
+    "MISSING_PAYEE" -> "payee not found"
+    "AMBIGUOUS_PAYEE" -> "payee was unclear"
+    "MISSING_DATE_TIME" -> "transaction time not found"
+    "AMBIGUOUS_DATE_TIME" -> "transaction time was unclear"
+    "INVALID_PAYMENT" -> "payment details were unclear"
+    "TREE_LIMIT_REACHED", "TREE_READ_FAILED" -> "screen could not be read safely"
+    "NO_ACTIVE_WINDOW" -> "payment app screen is unavailable"
+    "QUEUED_FOR_REVIEW" -> "payment added to Review"
+    "QUEUED_FOR_REVIEW_REQUESTED" -> "payment added to Review · notification sent"
+    "QUEUED_FOR_REVIEW_PERMISSION_MISSING" -> "payment added to Review · notification permission missing"
+    "QUEUED_FOR_REVIEW_DISABLED" -> "payment added to Review · notifications off"
+    "QUEUED_FOR_REVIEW_CHANNEL_DISABLED" -> "payment added to Review · review alerts off"
+    "QUEUED_FOR_REVIEW_FAILED" -> "payment added to Review · notification failed"
+    "DUPLICATE" -> "payment already in Review"
+    "WAITING_FOR_NEW_PAYMENT" -> "waiting for a new payment screen"
+    "SIGNED_OUT" -> "sign in to review payments"
+    "DETECTION_OFF" -> "detection is off"
+    "SAVE_FAILED" -> "save failed"
+    else -> status.lowercase().replace('_', ' ')
 }
 
 @Composable private fun DailyReminderSetting() {

@@ -7,6 +7,11 @@ import com.example.spendra.widget.SpendingWidget
 import com.example.spendra.detection.SmsDebugLog
 import com.example.spendra.detection.SmsOutcome
 import com.example.spendra.detection.SmsDiagnostics
+import com.example.spendra.detection.upi.DetectedPayment
+import com.example.spendra.detection.upi.referenceFingerprint
+import com.example.spendra.detection.upi.PaymentCaptureOutcome
+import com.example.spendra.detection.upi.UpiDetectionSettings
+import com.example.spendra.detection.upi.UpiDiagnostics
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
@@ -78,7 +83,9 @@ class TrackerRepository @Inject constructor(
         if (id != null) {
             dao.clearCandidates(id)
             dao.clearSeen(id)
+            dao.clearSeenPayments(id)
             context.getSharedPreferences("sms", Context.MODE_PRIVATE).edit().remove("enabled:$id").remove("senders:$id").apply()
+            UpiDiagnostics.clear(context)
             if (dao.mutations(id).isEmpty()) dao.clearCache(id)
         }
         store.clear()
@@ -527,12 +534,12 @@ class TrackerRepository @Inject constructor(
         val localMode = isLocal()
         val id = workspaceId(accountId)
         db.withTransaction {
-            requireNotNull(dao.candidate(id, fingerprint)) { "This transaction has already been reviewed." }
+            val candidate = requireNotNull(dao.candidate(id, fingerprint)) { "This transaction has already been reviewed." }
             val local = "local-${UUID.randomUUID()}"
-            val body = input.copy(source = "mobile_sms", clientMutationId = if (localMode) null else UUID.randomUUID().toString())
+            val body = input.copy(source = candidate.source, clientMutationId = if (localMode) null else UUID.randomUUID().toString())
             if (!localMode) enqueue(id, "expense-create", local, input.date.take(7), body)
             val expense = Expense(local, input.title.trim(), input.amount, input.description,
-                input.category, input.date, "mobile_sms", java.time.Instant.now().toString())
+                input.category, input.date, candidate.source, java.time.Instant.now().toString())
             if (localMode) replaceLocalExpense(id, local, expense) else replaceExpense(id, local, expense)
             dao.removeCandidate(id, fingerprint)
         }
@@ -542,6 +549,36 @@ class TrackerRepository @Inject constructor(
         try { updateWidget(accountId) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { /* Widget refresh can be retried independently. */ }
+    }
+
+    suspend fun queueDetectedPaymentForReview(payment: DetectedPayment): PaymentCaptureOutcome = locked {
+        val accountId = store.read()?.user?.id ?: return@locked PaymentCaptureOutcome.SIGNED_OUT
+        if (!UpiDetectionSettings.isEnabled(context, accountId, payment.providerId)) {
+            return@locked PaymentCaptureOutcome.DETECTION_OFF
+        }
+        require(payment.providerId.matches(Regex("[a-z0-9_]{2,40}"))) { "Invalid payment provider." }
+        require(payment.directionEvidence.isNotBlank()) { "Outgoing payment evidence is required." }
+        require(payment.amountPaise in 1..10_000_000_000L) { "Invalid payment amount." }
+        val title = payment.payee.trim()
+        val amount = payment.amountPaise / 100.0
+        val date = payment.transactionDateTime.toLocalDate().toString()
+        validateExpense(title, amount, date, "Miscellaneous", "")?.let { error(it) }
+        val workspace = workspaceId(accountId)
+        val referenceFingerprint = payment.referenceFingerprint()
+        val candidateFingerprint = referenceFingerprint ?: UUID.randomUUID().toString()
+        val source = "mobile_upi_${payment.providerId}"
+        val inserted = db.withTransaction {
+            val inserted = referenceFingerprint?.let { fingerprint ->
+                dao.insertSeenPayment(
+                    SeenPayment(workspace, payment.providerId, fingerprint, System.currentTimeMillis()),
+                ) != -1L
+            } ?: true
+            inserted && dao.insertCandidate(
+                Candidate(workspace, candidateFingerprint, title, amount, date, "UPI", source),
+            ) != -1L
+        }
+        if (!inserted) return@locked PaymentCaptureOutcome.DUPLICATE
+        PaymentCaptureOutcome.QUEUED_FOR_REVIEW
     }
 }
 

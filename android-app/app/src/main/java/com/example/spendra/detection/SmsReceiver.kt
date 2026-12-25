@@ -1,23 +1,16 @@
 package com.example.spendra.detection
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.Telephony
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.spendra.BuildConfig
-import com.example.spendra.MainActivity
-import com.example.spendra.R
-import com.example.spendra.ui.displayMoney
 import com.example.spendra.data.RepositoryEntryPoint
+import com.example.spendra.notifications.ReviewNotificationStatus
+import com.example.spendra.notifications.TransactionReviewNotification
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -69,42 +62,15 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
     private fun notifyReview(context: Context, debit: Debit): SmsNotificationStatus {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            SmsDebugLog.event("NOTIFICATION_PERMISSION_MISSING")
-            return SmsNotificationStatus.PERMISSION_MISSING
+        val status = TransactionReviewNotification.post(context, debit.amount, debit.title)
+        val (smsStatus, diagnosticEvent) = when (status) {
+            ReviewNotificationStatus.REQUESTED -> SmsNotificationStatus.REQUESTED to "NOTIFICATION_REQUESTED"
+            ReviewNotificationStatus.PERMISSION_MISSING -> SmsNotificationStatus.PERMISSION_MISSING to "NOTIFICATION_PERMISSION_MISSING"
+            ReviewNotificationStatus.DISABLED -> SmsNotificationStatus.DISABLED to "NOTIFICATIONS_DISABLED"
+            ReviewNotificationStatus.CHANNEL_DISABLED -> SmsNotificationStatus.CHANNEL_DISABLED to "NOTIFICATION_CHANNEL_DISABLED"
+            ReviewNotificationStatus.FAILED -> SmsNotificationStatus.FAILED to "NOTIFICATION_FAILED"
         }
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            SmsDebugLog.event("NOTIFICATIONS_DISABLED")
-            return SmsNotificationStatus.DISABLED
-        }
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("review", "Transaction review", NotificationManager.IMPORTANCE_DEFAULT))
-        if (manager.getNotificationChannel("review")?.importance == NotificationManager.IMPORTANCE_NONE) {
-            SmsDebugLog.event("NOTIFICATION_CHANNEL_DISABLED")
-            return SmsNotificationStatus.CHANNEL_DISABLED
-        }
-        val intent = Intent(context, MainActivity::class.java).putExtra("review", true)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val click = PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(context, "review")
-            .setSmallIcon(R.drawable.ic_notification_spendra)
-            .setContentTitle("${displayMoney(debit.amount)} · ${debit.title}")
-            .setContentText("Transaction ready to review")
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(NotificationCompat.Builder(context, "review")
-                .setSmallIcon(R.drawable.ic_notification_spendra)
-                .setContentTitle("Transaction ready to review")
-                .setContentText("Open Spendra to review a detected transaction.")
-                .build())
-            .setContentIntent(click).setAutoCancel(true).build()
-        val notificationTag = java.util.UUID.randomUUID().toString()
-        try {
-            manager.notify(notificationTag, 120, notification)
-            SmsDebugLog.event("NOTIFICATION_REQUESTED")
-            return SmsNotificationStatus.REQUESTED
-        } catch (_: SecurityException) {
-            SmsDebugLog.event("NOTIFICATION_PERMISSION_MISSING")
-            return SmsNotificationStatus.PERMISSION_MISSING
-        }
+        SmsDebugLog.event(diagnosticEvent)
+        return smsStatus
     }
 }

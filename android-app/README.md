@@ -82,3 +82,24 @@ the next bank SMS. The screen shows the latest receipt time, result and
 notification status. Users can share a screenshot or clear the result. Only
 the latest time and status are stored on the device. SMS text and sender
 details are never stored in the diagnostics.
+
+## UPI payment detection
+
+UPI detection is a separate opt-in Android AccessibilityService for PhonePe. It
+does not use SMS permissions. After the in-app disclosure, the user must enable
+Spendra in Android Accessibility settings. While enabled, Android exposes
+PhonePe screen text to the service; Spendra checks supported success screens
+on-device and does not retain or upload the screen text. Only a fully parsed
+outgoing payment is added to the existing Review screen. A notification opens
+Review, and the user confirms or edits the expense before it is saved. SMS and
+UPI detections use the same review notification and their settings are independent.
+
+UPI capture is available in all builds. It starts only after the user opts in
+and enables Spendra in Android Accessibility settings. Screens without a clear
+outgoing signal or complete payment details are skipped. Verify the PhonePe
+hierarchy on the target device before distribution. Google Play requires an
+Accessibility API declaration and a prominent disclosure/affirmative consent
+for non-accessibility use; review
+the current [Accessibility API policy](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en)
+and [sensitive data policy](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en)
+before distribution.

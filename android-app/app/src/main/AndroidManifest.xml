@@ -12,5 +12,15 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/spending_widget"/>
         </receiver>
+        <service android:name=".detection.upi.PaymentAccessibilityService"
+            android:exported="true"
+            android:label="@string/upi_accessibility_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                android:resource="@xml/upi_accessibility_service"/>
+        </service>
     </application>
 </manifest>

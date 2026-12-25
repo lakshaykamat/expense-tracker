@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Spendra</string>
+    <string name="upi_accessibility_service_name">UPI payment detection</string>
+    <string name="upi_accessibility_service_description">Reads supported PhonePe payment confirmation text on this device when UPI detection is enabled.</string>
 </resources>

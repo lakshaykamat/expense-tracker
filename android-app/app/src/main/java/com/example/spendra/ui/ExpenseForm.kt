@@ -107,7 +107,10 @@ import java.time.LocalDate
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (candidate != null) Notice("SMS detected · ${candidate.sender}")
+                    if (candidate != null) Notice(
+                        if (candidate.source == "mobile_sms") "SMS detected · ${candidate.sender}"
+                        else "Payment detected · ${candidate.sender}"
+                    )
                     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         MutedText("Amount")
                         Row(verticalAlignment = Alignment.CenterVertically) {
