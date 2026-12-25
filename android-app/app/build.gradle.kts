@@ -9,12 +9,11 @@ android {
     namespace = "app.vercel.yourspendra"
     compileSdk { version = release(37) }
     defaultConfig {
-        // Keep the application ID from published 1.x builds so Android can update them in place.
-        applicationId = "com.example.spendra"
+        applicationId = "app.vercel.yourspendra"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0.0"
+        versionCode = 6
+        versionName = "2.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
         manifestPlaceholders["cleartext"] = "false"
