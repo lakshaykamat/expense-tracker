@@ -12,3 +12,17 @@ footer{border-top:1px solid var(--line);min-height:76px;display:flex;align-items
 @media(max-width:390px){.hero h1{font-size:40px}.hero-actions{gap:16px}.text-link{font-size:13px}.hero-visual{height:350px}.feature{padding-inline:8px}.feature:first-child{padding-left:8px}.footer-links{gap:12px}}
 @media(max-width:700px){.hero-visual,.preview-gallery,.download{border-radius:10px}.phone{border-radius:18px}.button{border-radius:8px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+.faq{padding-block:30px 4px}
+.faq h2{font-size:clamp(25px,2.5vw,34px);letter-spacing:-.05em;line-height:1.2;margin:0 0 16px}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;font-size:15px;font-weight:600;padding:15px 4px}
+.faq details p{max-width:75ch;margin:0;padding:0 4px 16px;color:var(--muted);font-size:15px;line-height:1.6}
+@media(min-width:701px) and (max-width:1050px){
+  nav{gap:22px}
+  .nav-links{gap:18px}
+}
+@media(max-width:700px){
+  .nav-links{gap:clamp(12px,4vw,30px)}
+}

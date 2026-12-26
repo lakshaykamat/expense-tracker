@@ -15,3 +15,7 @@ Privacy statements were checked against `android-app/README.md`, the merged Andr
 Validation performed: production build, JavaScript syntax check, and Chrome rendering at 320, 375, 768 and 1440px. All images decoded, the page had no horizontal overflow, and all three download buttons resolved to the latest published v1.2.0 APK. The responsive gallery scrolls horizontally on narrow screens.
 
 Icons are static SVGs from the existing Lucide icon set, with its license in assets/lucide-LICENSE.txt. They require no runtime icon dependency.
+
+## Search visibility
+
+The page includes a canonical URL, descriptive metadata, social previews, SoftwareApplication structured data and a sitemap at `https://lakshaykamat.github.io/expense-tracker/sitemap.xml`. Run `npm test` from `landing/` to check the SEO references. The sitemap can be submitted directly in Google Search Console for the site property. GitHub Pages project sites cannot control the host's root `robots.txt`.
