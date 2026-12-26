@@ -1,1 +1,10 @@
-{"name":"spendra-landing","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs"},"engines":{"node":">=22"}}
+{
+  "name": "spendra-landing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test scripts/seo.test.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
