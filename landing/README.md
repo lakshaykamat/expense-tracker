@@ -18,4 +18,8 @@ Icons are static SVGs from the existing Lucide icon set, with its license in ass
 
 ## Search visibility
 
-The page includes a canonical URL, descriptive metadata, social previews, SoftwareApplication structured data and a sitemap at `https://lakshaykamat.github.io/expense-tracker/sitemap.xml`. Run `npm test` from `landing/` to check the SEO references. The sitemap can be submitted directly in Google Search Console for the site property. GitHub Pages project sites cannot control the host's root `robots.txt`.
+The canonical production URL is `https://your-spendra.vercel.app/`. The page includes descriptive metadata, social previews, SoftwareApplication structured data, descriptive image alt text, a sitemap and a root robots file. Run `npm test` from `landing/` to check the SEO references.
+
+The 1200×630 social card uses the app screenshots. To regenerate it, install Pillow and run `python scripts/generate-social.py` from `landing/`. Pillow is only needed for image generation.
+
+For Vercel, set the project Root Directory to `landing`. The local `vercel.json` builds the site into `dist`, including `robots.txt` and `sitemap.xml`. After an authorized deployment, verify those URLs at the domain root and submit the sitemap in Google Search Console. If the production domain changes, update the canonical, social URLs, structured data, sitemap and robots file together.

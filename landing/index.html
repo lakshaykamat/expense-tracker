@@ -7,7 +7,7 @@
   <meta name="description" content="Track daily expenses, plan monthly budgets and explore spending insights with Spendra for Android. Use local tracking offline or sync your account.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#f8f7f3">
-  <link rel="canonical" href="https://lakshaykamat.github.io/expense-tracker/">
+  <link rel="canonical" href="https://your-spendra.vercel.app/">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/logo-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/logo-180.png">
@@ -17,8 +17,8 @@
   <meta property="og:site_name" content="Spendra">
   <meta property="og:title" content="Spendra | Android Expense Tracker &amp; Budget Planner">
   <meta property="og:description" content="Track daily expenses, plan monthly budgets and review spending insights on Android. Explore Spendra and get the latest APK.">
-  <meta property="og:url" content="https://lakshaykamat.github.io/expense-tracker/">
-  <meta property="og:image" content="https://lakshaykamat.github.io/expense-tracker/assets/social.png">
+  <meta property="og:url" content="https://your-spendra.vercel.app/">
+  <meta property="og:image" content="https://your-spendra.vercel.app/assets/social.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -26,7 +26,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Spendra | Android Expense Tracker &amp; Budget Planner">
   <meta name="twitter:description" content="Track expenses, plan monthly budgets and explore spending insights with Spendra for Android.">
-  <meta name="twitter:image" content="https://lakshaykamat.github.io/expense-tracker/assets/social.png">
+  <meta name="twitter:image" content="https://your-spendra.vercel.app/assets/social.png">
   <meta name="twitter:image:alt" content="Spendra Android expense tracker and budget planner">
 
   <script type="application/ld+json">
@@ -34,15 +34,15 @@
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "Spendra",
-      "url": "https://lakshaykamat.github.io/expense-tracker/",
+      "url": "https://your-spendra.vercel.app/",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Android 10 or later",
       "description": "An Android expense tracker and monthly budget planner with spending insights, local tracking, cloud sync and optional PhonePe payment review.",
-      "image": "https://lakshaykamat.github.io/expense-tracker/assets/social.png",
+      "image": "https://your-spendra.vercel.app/assets/social.png",
       "screenshot": [
-        "https://lakshaykamat.github.io/expense-tracker/assets/expenses-2026-786.webp",
-        "https://lakshaykamat.github.io/expense-tracker/assets/budgets-2026-786.webp",
-        "https://lakshaykamat.github.io/expense-tracker/assets/insights-2026-786.webp"
+        "https://your-spendra.vercel.app/assets/expenses-2026-786.webp",
+        "https://your-spendra.vercel.app/assets/budgets-2026-786.webp",
+        "https://your-spendra.vercel.app/assets/insights-2026-786.webp"
       ],
       "featureList": [
         "Expense tracking",
@@ -72,7 +72,7 @@
   </svg>
   <header class="wrap">
     <nav aria-label="Main navigation">
-      <a class="brand" href="#top" aria-label="Spendra home"><img src="assets/logo-96.png" width="38" height="38" alt="">spendra<span>.</span></a>
+      <a class="brand" href="#top" aria-label="Spendra home"><img src="assets/logo-96.png" width="38" height="38" alt="Spendra logo">spendra<span>.</span></a>
       <div class="nav-links">
         <a href="#features">Features</a>
         <a href="#screenshots">Screenshots</a>
@@ -98,22 +98,78 @@
         <div class="phone hero-secondary"><img src="assets/insights-2026-393.webp" width="393" height="800" alt="Spendra insights screen with weekly spending and category breakdown"></div>
       </div>
     </section>
-    <section class="features wrap" id="features" aria-label="Spendra features">
+    <section class="features wrap" id="features" aria-labelledby="features-heading">
+      <h2 id="features-heading">Expense tracking and budgeting features</h2>
       <div class="feature">
         <svg class="icon" aria-hidden="true"><use href="#receipt-icon"/></svg>
-        <div><h2>Expense tracking</h2><p>Log daily expenses and review your transactions by month.</p></div>
+        <div><h3>Expense tracking</h3><p>Log daily expenses and review your transactions by month.</p></div>
       </div>
       <div class="feature">
         <svg class="icon" aria-hidden="true"><use href="#calendar-icon"/></svg>
-        <div><h2>Monthly budget planner</h2><p>Plan essential items and track how much of your budget is used.</p></div>
+        <div><h3>Monthly budget planner</h3><p>Plan essential items and track how much of your budget is used.</p></div>
       </div>
       <div class="feature">
         <svg class="icon" aria-hidden="true"><use href="#chart-icon"/></svg>
-        <div><h2>Spending insights</h2><p>Explore weekly spending trends and category breakdowns.</p></div>
+        <div><h3>Spending insights</h3><p>Explore weekly spending trends and category breakdowns.</p></div>
       </div>
       <div class="feature">
         <svg class="icon" aria-hidden="true"><use href="#receipt-icon"/></svg>
-        <div><h2>PhonePe payment review</h2><p>Optionally review supported completed PhonePe payments before saving.</p></div>
+        <div><h3>PhonePe payment review</h3><p>Optionally review supported completed PhonePe payments before saving.</p></div>
+      </div>
+    </section>
+    <section class="guide wrap" id="how-it-works" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">How to track expenses with Spendra</h2>
+      <p>Start with the transactions you already make each day. Spendra brings expense entries, monthly budgets and spending views together on Android so you can build a routine around reviewing your money.</p>
+      <div class="guide-grid">
+        <article>
+          <h3>1. Choose a workspace</h3>
+          <p>Use Local Mode to keep expenses on your device and work offline after setup. Cloud Mode uses your account to sync with the Spendra API. Switching workspaces keeps each workspace’s data available separately.</p>
+        </article>
+        <article>
+          <h3>2. Record daily spending</h3>
+          <p>Add expenses manually as you go, or review a supported PhonePe payment suggestion before saving it. Reviewing entries lets you correct the payee, amount or date before they become part of your records.</p>
+        </article>
+        <article>
+          <h3>3. Review your month</h3>
+          <p>Set up essential items in your monthly budget and check their progress. Use the spending insights screen to compare weekly activity and see which categories account for your expenses.</p>
+        </article>
+      </div>
+    </section>
+    <section class="guide wrap" aria-labelledby="tools-heading">
+      <h2 id="tools-heading">Payment review and expense CSV tools</h2>
+      <div class="guide-grid two-columns">
+        <article>
+          <h3>Optional PhonePe detection</h3>
+          <p>On Android, you can opt in to accessibility-based detection for supported completed outgoing PhonePe payment screens. Spendra checks screen text on the device and sends candidates to Review. Screen text is not stored or uploaded, and a suggestion is saved as an expense only after you confirm it.</p>
+          <p>Detection depends on PhonePe’s screen layout and can be turned off in Spendra or Android accessibility settings. SMS access is not used for this feature. Manual expense entry remains available.</p>
+        </article>
+        <article>
+          <h3>Import and export expenses</h3>
+          <p>Export expenses in Spendra’s CSV format when you want a copy of your records. To import, use the expense section of a Spendra export. The app validates the file before importing and accepts up to 100 expenses per import.</p>
+          <p>Local Mode exports data from the device, while Cloud Mode exports through the API. Keep exported files somewhere private because they can contain personal spending information.</p>
+        </article>
+      </div>
+    </section>
+    <section class="guide wrap" aria-labelledby="budget-heading">
+      <h2 id="budget-heading">Plan a monthly budget around essentials</h2>
+      <p>Spendra calculates your budget total from the essential items you add. Start with the expenses you expect each month, such as rent, groceries and transport. Enter the amount you plan for each item, then use the budget screen to follow your progress as expenses come in.</p>
+      <p>For example, if you plan 12,000 for rent, 4,000 for groceries and 2,000 for transport, those essentials add up to 18,000. Update the items when your plans change. At the end of the month, compare your expense categories and weekly activity in Insights to see where your spending differed from your plan.</p>
+    </section>
+    <section class="guide wrap" aria-labelledby="setup-heading">
+      <h2 id="setup-heading">Install and set up Spendra on Android</h2>
+      <div class="guide-grid">
+        <article>
+          <h3>Download the APK</h3>
+          <p>Spendra runs on Android 10 and newer. Use the download button on this page to get the APK from the project’s GitHub release. Open the downloaded file on your Android device to start installation. If Android asks for permission, allow your browser or file manager to install apps from that source.</p>
+        </article>
+        <article>
+          <h3>Choose how to store expenses</h3>
+          <p>Cloud Mode is the default for a new install and uses an authenticated account to sync data. Local Mode keeps your workspace on the device and can be used offline after its initial setup. You can switch modes without deleting either workspace. Turn off the install permission for your browser or file manager afterward if you no longer need it.</p>
+        </article>
+        <article>
+          <h3>Check your sync status</h3>
+          <p>In Cloud Mode, changes are applied locally and queued for synchronization. If an operation fails, open Synchronization to see it and choose whether to retry or discard it. Connect to the internet to refresh cloud data. Keep this in mind when reviewing a month whose cached data may be incomplete.</p>
+        </article>
       </div>
     </section>
     <section class="preview wrap" id="screenshots">
@@ -179,7 +235,7 @@
     </section>
   </main>
   <footer class="wrap">
-    <a class="brand" href="#top" aria-label="Spendra home"><img src="assets/logo-96.png" width="32" height="32" alt="">spendra<span>.</span></a>
+    <a class="brand" href="#top" aria-label="Spendra home"><img src="assets/logo-96.png" width="32" height="32" alt="Spendra logo">spendra<span>.</span></a>
     <div class="footer-links">
       <a href="#installation">Installation</a>
       <a href="#privacy">Privacy &amp; data</a>
