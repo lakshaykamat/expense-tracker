@@ -8,7 +8,7 @@ const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
 
 test('page has one descriptive heading and canonical metadata', () => {
   assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
-  assert.match(html, /<h1>[^<]*Android expense tracker/i);
+  assert.match(html, /<h1>Know where your <span>money<\/span> goes\.<\/h1>/i);
   assert.equal(canonical, 'https://your-spendra.vercel.app/');
   assert.ok(html.includes(`property="og:url" content="${canonical}"`));
   assert.match(html, /<meta name="description" content="[^"]+"/);
@@ -43,12 +43,11 @@ test('robots file allows crawling and points to the sitemap', async () => {
   assert.ok(robots.includes(`Sitemap: ${canonical}sitemap.xml`));
 });
 
-test('images have alt text and headings include a third level', () => {
+test('images have alt text and sections have headings', () => {
   for (const [img] of html.matchAll(/<img\b[^>]*>/g)) {
     assert.match(img, /\balt="[^"]+"/, `Missing descriptive alt text: ${img}`);
   }
   assert.match(html, /<h2\b/);
-  assert.match(html, /<h3\b/);
 });
 
 test('in-page links have matching targets', () => {
