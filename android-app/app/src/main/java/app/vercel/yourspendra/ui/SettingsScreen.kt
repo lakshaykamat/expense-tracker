@@ -23,6 +23,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -135,30 +137,29 @@ import java.util.Date
                             if (requested) upiDialog = true else vm.configureUpi(false)
                         },
                     )
+                    .semantics { contentDescription = "UPI payment detection" }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SettingsIcon(Icons.Default.AccountBalanceWallet)
-                Column(Modifier.weight(1f)) {
-                    Text("PhonePe payment detection", style = MaterialTheme.typography.titleSmall)
-                    MutedText("Supported now · Paytm and Google Pay coming soon")
-                }
+                Text(
+                    "UPI payment detection",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Switch(
                     checked = upiEnabled,
                     onCheckedChange = null,
                 )
             }
-            PaymentAppAvailability("PhonePe", "Supported")
-            PaymentAppAvailability("Paytm", "Coming soon")
-            PaymentAppAvailability("Google Pay", "Coming soon")
             SettingsItem(
                 icon = Icons.Default.Accessibility,
-                title = "PhonePe access in Android settings",
+                title = "UPI access in Android settings",
                 onClick = ::openAccessibilitySettings,
             )
             lastUpiDiagnostic?.let { diagnostic ->
                 MutedText(
-                    "Last PhonePe result · ${upiDiagnosticDescription(diagnostic.status)} · " +
+                    "Last UPI result · ${upiDiagnosticDescription(diagnostic.status)} · " +
                         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(diagnostic.recordedAt)),
                 )
             }
@@ -194,11 +195,11 @@ import java.util.Date
 
     if (upiDialog) AlertDialog(
         onDismissRequest = { upiDialog = false },
-        title = { Text("Enable PhonePe payment detection") },
+        title = { Text("Enable UPI payment detection") },
         text = {
             Text(
-                "Spendra reads supported completed outgoing payment screens directly in PhonePe on this device, then adds the payee, amount, and displayed date to Review. You choose whether to save each item as an expense. " +
-                    "PhonePe screen text is processed on-device and is not stored or uploaded. PhonePe detection does not need SMS access. Paytm and Google Pay support is coming soon. You can turn detection off in Spendra or Android settings.",
+                "Spendra reads supported completed outgoing UPI payment screens directly in the payment app on this device, then adds the payee, amount, and displayed date to Review. You choose whether to save each item as an expense. " +
+                    "Payment screen text is processed on-device and is not stored or uploaded. UPI detection does not need SMS access. You can turn detection off in Spendra or Android settings.",
             )
         },
         confirmButton = {
@@ -269,20 +270,6 @@ private fun upiDiagnosticDescription(status: String): String = when (status) {
     "DETECTION_OFF" -> "detection is off"
     "SAVE_FAILED" -> "save failed"
     else -> status.lowercase().replace('_', ' ')
-}
-
-@Composable private fun PaymentAppAvailability(name: String, status: String) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 38.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            status,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (status == "Supported") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable private fun DailyReminderSetting() {
