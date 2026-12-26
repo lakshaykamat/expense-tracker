@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">Spendra</title>
+  <desc id="desc">Personal expense tracking and budgeting for Android and the web, backed by a NestJS API.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0c1929"/>
+      <stop offset="1" stop-color="#123b39"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#64e7ad"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#8bd5b9" opacity=".2"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#background)"/>
+  <path d="M785 0h415v320H785z" fill="url(#dots)"/>
+  <circle cx="117" cy="151" r="64" fill="#18343c" stroke="#315650" stroke-width="2"/>
+  <g transform="translate(10 65) scale(.55)">
+    <path d="M233 91c-12-14-29-21-48-21-33 0-58 21-58 49 0 24 17 37 48 44l20 5c13 3 19 7 19 14 0 9-11 15-26 15-19 0-34-9-47-24l-31 28c18 23 45 36 77 36 41 0 68-22 68-55 0-25-16-40-50-47l-20-5c-13-3-18-7-18-13s8-12 21-12 24 6 36 17l26-31Z" fill="url(#accent)"/>
+    <path d="M274 104c8 13 12 29 12 46 0 52-40 94-90 94-20 0-39-7-54-20" fill="none" stroke="#e7f4ef" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="205" y="139" fill="#f4faf7" font-size="67" font-weight="750" letter-spacing="-3">Spendra</text>
+    <text x="209" y="183" fill="#65e3ad" font-size="25" font-weight="600">Personal expense tracking &amp; budgeting</text>
+    <text x="209" y="231" fill="#b9cdcb" font-size="17" font-weight="600" letter-spacing="2">ANDROID  /  WEB  /  API</text>
+  </g>
+  <g transform="translate(824 50)">
+    <rect x="0" y="0" width="300" height="220" rx="20" fill="#172e36" stroke="#31534e" stroke-width="2"/>
+    <path d="M26 54h248M26 96h248M26 138h248M26 180h248" stroke="#35514e" stroke-width="1"/>
+    <rect x="38" y="128" width="32" height="52" rx="6" fill="#26976f"/>
+    <rect x="89" y="103" width="32" height="77" rx="6" fill="#32b780"/>
+    <rect x="140" y="116" width="32" height="64" rx="6" fill="#26976f"/>
+    <rect x="191" y="76" width="32" height="104" rx="6" fill="#45d597"/>
+    <rect x="242" y="48" width="32" height="132" rx="6" fill="#69e6ae"/>
+    <path d="m39 102 65-24 51 10 51-36 65-24" fill="none" stroke="#b8f5d5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
